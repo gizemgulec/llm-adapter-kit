@@ -33,15 +33,24 @@ describe("TaskRouter", () => {
 });
 
 describe("RagPipeline model choice", () => {
-  const doc = (id: string): RetrievedDocument => ({ id, title: id, content: "x", score: 0.8 });
+  const doc: RetrievedDocument = { id: "a-1", title: "A", content: "x", score: 0.8 };
+  const ragFinding = (docs: RetrievedDocument[], router: TaskRouter) =>
+    new RagPipeline(router, { retrieve: async () => docs } as unknown as Retriever);
 
-  for (const [count, expected] of [[0, "cheap"], [1, "cheap"], [2, "reasoning"]] as const) {
-    it(`uses the ${expected} model when ${count} documents are found`, async () => {
-      const { router } = setup();
-      const docs = [doc("a-1"), doc("b-2")].slice(0, count);
-      const rag = new RagPipeline(router, { retrieve: async () => docs } as unknown as Retriever);
-      assert.equal((await rag.ask("soru")).answer, expected);
-      assert.deepEqual(await collect((await rag.askStream("soru")).answer), [expected]);
+  for (const [question, expected] of [
+    ["Deprem hasarı kaskoya dahil mi?", "cheap"],
+    ["Tam kasko ile dar kasko arasındaki fark nedir?", "reasoning"],
+    ["Süre kasko ile trafik sigortasında aynı mı?", "reasoning"],
+    ["Muafiyet öder miyim? Başvuru süresi ne?", "reasoning"],
+    [`Kaza yaptım. ${"Uzun bir durum. ".repeat(8)}`, "reasoning"],
+  ] as const) {
+    it(`uses the ${expected} model for "${question.slice(0, 45)}"`, async () => {
+      const { router, cheap, reasoning } = setup();
+      const rag = ragFinding([doc], router);
+      await rag.ask(question);
+      await collect((await rag.askStream(question)).answer);
+      assert.equal(cheap.inputs.length, expected === "cheap" ? 2 : 0);
+      assert.equal(reasoning.inputs.length, expected === "reasoning" ? 2 : 0);
     });
   }
 });
