@@ -13,12 +13,12 @@ import {
 } from "../server/app.js";
 import type { ChatTurn } from "../src/domain/llm/types.js";
 import { ProviderUnavailableError } from "../src/domain/llm/errors.js";
-import type { RetrievedDocument } from "../src/domain/llm/knowledgeBase.js";
+import type { RetrievedDocument } from "../src/domain/llm/Retriever.js";
 import { silenceLogs } from "./helpers.js";
 
 silenceLogs();
 
-const source: RetrievedDocument = { id: "kasko-cam", content: "Cam kırılması dahildir.", score: 0.9 };
+const source: RetrievedDocument = { id: "kasko-cam", title: "kasko-cam başlığı", content: "Cam kırılması dahildir.", score: 0.9 };
 
 // The fake pipeline's behavior is picked per question, so one server serves every test.
 async function* chunks(...parts: string[]) {

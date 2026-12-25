@@ -1,154 +1,69 @@
-// eval/cases.ts — questions with known correct answers. Add a case whenever a wrong answer is found.
+// eval/cases.ts — questions with known correct answers, taken from the texts in knowledge/.
+// Add a case whenever a wrong answer is found.
 import type { ChatTurn } from "../src/domain/llm/types.js";
 
 export interface EvalCase {
   id: string;
   question: string;
   history?: ChatTurn[];
-  // Documents that retrieval must find. Extra ones are fine: only cited documents are shown.
-  retrieves: string[];
-  // Documents the answer must cite, and no others.
-  cites: string[];
+  // Documents that answer the question: at least one must be retrieved, and one of those cited.
+  // Empty: the texts don't answer it, so the answer must cite nothing.
+  sources: string[];
+  // Every cited document must be about this insurance; the two have different rules.
+  product?: "kasko" | "trafik";
   // Facts the answer must contain / must not contain.
   matches: RegExp[];
   rejects?: RegExp[];
 }
 
 const DONT_KNOW = /bilgim yok/i;
+const NOT_COVERED = /dışı|karşılanmaz|karşılamaz|karşılanmamaktadır|karşılamamaktadır|ödemez|ödenmez|ödenmemektedir|kapsamaz|kapsamında değil/i;
 
-const camHistory: ChatTurn[] = [
-  { role: "user", content: "Kasko cam kırılması karşılanıyor mu?" },
-  { role: "assistant", content: "Evet, muafiyet uygulanmadan karşılanır [kasko-cam]." },
-];
+const conversation = (...turns: string[]): ChatTurn[] =>
+  turns.map((content, i) => ({ role: i % 2 === 0 ? "user" : "assistant", content }));
 
 export const cases: EvalCase[] = [
-  // --- One document ---
-  {
-    id: "cam",
-    question: "Kasko cam kırılması karşılanıyor mu?",
-    retrieves: ["kasko-cam"],
-    cites: ["kasko-cam"],
-    matches: [/evet|karşılan|dahil/i],
-    rejects: [DONT_KNOW, /karşılanmaz|karşılanmıyor/i],
-  },
-  {
-    id: "cam-ascii",
-    question: "Kasko cam kirilmasi karsilaniyor mu",
-    retrieves: ["kasko-cam"],
-    cites: ["kasko-cam"],
-    matches: [/evet|karşılan|dahil/i],
-    rejects: [DONT_KNOW, /karşılanmaz|karşılanmıyor/i],
-  },
-  {
-    id: "cam-gunluk-dil",
-    question: "Ön camım çatladı, kaskom öder mi?",
-    retrieves: ["kasko-cam"],
-    cites: ["kasko-cam"],
-    matches: [/evet|karşılan|dahil/i],
-    rejects: [DONT_KNOW, /karşılanmaz|karşılanmıyor/i],
-  },
-  {
-    id: "hasar-sure",
-    question: "Hasar başvurusunu kaç gün içinde yapmalıyım?",
-    retrieves: ["kasko-hasar-sure"],
-    cites: ["kasko-hasar-sure"],
-    matches: [/5 iş günü/i],
-  },
-  {
-    id: "hasar-kanal",
-    question: "Hasar başvurusunu nereden yapabilirim?",
-    retrieves: ["kasko-hasar-sure"],
-    cites: ["kasko-hasar-sure"],
-    matches: [/mobil/i, /çağrı merkezi/i],
-  },
-  {
-    id: "trafik-zorunlu",
-    question: "Trafik sigortası zorunlu mu?",
-    retrieves: ["trafik-zorunlu"],
-    cites: ["trafik-zorunlu"],
-    matches: [/zorunlu/i],
-    rejects: [DONT_KNOW, /zorunlu değil/i],
-  },
-  {
-    id: "trafik-kasko-fark",
-    question: "Kasko ile trafik sigortası arasındaki fark ne?",
-    retrieves: ["trafik-zorunlu"],
-    cites: ["trafik-zorunlu"],
-    matches: [/üçüncü şahıs/i, /kendi/i],
-  },
+  // --- Kasko ---
+  { id: "kasko-bildirim", question: "Kasko hasarını kaç gün içinde bildirmeliyim?", sources: ["kasko-b-1-1"], product: "kasko", matches: [/(beş|5) iş günü/i] },
+  { id: "kasko-alkol", question: "Alkollü kaza yaparsam kasko öder mi?", sources: ["kasko-a-5-2"], product: "kasko", matches: [NOT_COVERED], rejects: [DONT_KNOW] },
+  { id: "kasko-deprem", question: "Deprem hasarı kaskoya dahil mi?", sources: ["kasko-a-4-1"], product: "kasko", matches: [/ek sözleşme/i] },
+  { id: "kasko-dolu-ascii", question: "Dolu yagdi arabam hasar gordu, kasko karsilar mi", sources: ["kasko-a-4-1"], product: "kasko", matches: [/ek sözleşme/i] },
+  { id: "kasko-dar-tam", question: "Tam kasko ile dar kasko arasındaki fark nedir?", sources: ["kasko-a-1-2"], product: "kasko", matches: [/bir kısmı/i, /tüm|tamamı/i] },
+  { id: "kasko-odeme-suresi", question: "Kasko tazminatı kaç günde ödenir?", sources: ["kasko-b-3-3-4-1"], product: "kasko", matches: [/(10|on) iş ?günü/i] },
+  { id: "kasko-muafiyet", question: "Kaskoda muafiyet nedir?", sources: ["kasko-a-6"], product: "kasko", matches: [/poliçe/i], rejects: [DONT_KNOW] },
+  { id: "kasko-satis", question: "Aracımı satarsam kaskom ne olur?", sources: ["kasko-c-5"], product: "kasko", matches: [/fesh|sona er/i] },
+  { id: "kasko-calinma", question: "Aracım çalındı, kasko ne kadar öder?", sources: ["kasko-b-3-3-2-4", "kasko-b-3-3-4-2", "kasko-b-3-3-1"], product: "kasko", matches: [/rayiç/i] },
 
-  // --- Two documents combined ---
-  {
-    id: "cam-ve-sure",
-    question: "Camım kırıldı, muafiyet öder miyim ve başvuruyu kaç gün içinde yapmalıyım?",
-    retrieves: ["kasko-cam", "kasko-hasar-sure"],
-    cites: ["kasko-cam", "kasko-hasar-sure"],
-    matches: [/muafiyet/i, /5 iş günü/i],
-    rejects: [DONT_KNOW],
-  },
-  {
-    id: "kasko-yok",
-    question: "Trafik sigortam var ama kaskom yok, kazada kendi aracımın camı kırıldı. Karşılanır mı, neden?",
-    retrieves: ["trafik-zorunlu"],
-    cites: ["trafik-zorunlu"],
-    matches: [/karşılanmaz|karşılanmıyor|karşılanmamaktadır|kapsamaz|kapsamıyor|kapsamamaktadır/i],
-    rejects: [DONT_KNOW],
-  },
-  {
-    id: "sure-gecti",
-    question: "Kaskom var, 8 iş günü önce camım kırıldı, hâlâ başvurabilir miyim?",
-    retrieves: ["kasko-hasar-sure"],
-    cites: ["kasko-hasar-sure"],
-    matches: [/5 iş günü/i],
-    rejects: [DONT_KNOW],
-  },
+  // --- Trafik ---
+  { id: "trafik-bildirim", question: "Trafik kazasını trafik sigortama kaç gün içinde bildirmeliyim?", sources: ["trafik-b-1-1", "trafik-c-3-3"], product: "trafik", matches: [/(10|on) gün/i] },
+  { id: "trafik-kendi-arac", question: "Trafik sigortası kendi aracımın hasarını öder mi?", sources: ["trafik-a-3-1", "trafik-a-6-2", "trafik-a-6-1", "trafik-a-2-1"], product: "trafik", matches: [/hayır|karşılamaz|karşılanmaz|ödemez|kapsamaz/i, /üçüncü|karşı taraf|kendi/i], rejects: [DONT_KNOW] },
+  { id: "trafik-deger-kaybi", question: "Değer kaybı trafik sigortasından alınır mı?", sources: ["trafik-a-5-1"], product: "trafik", matches: [/evet|dahil|kapsa|karşılan/i], rejects: [DONT_KNOW] },
+  { id: "trafik-manevi", question: "Trafik sigortası manevi tazminat öder mi?", sources: ["trafik-a-6-1"], product: "trafik", matches: [NOT_COVERED], rejects: [DONT_KNOW] },
+  { id: "trafik-odeme-suresi", question: "Trafik sigortası tazminatı kaç iş gününde öder?", sources: ["trafik-b-2-2"], product: "trafik", matches: [/(sekiz|8) ?iş ?günü/i] },
+  { id: "trafik-zamanasimi", question: "Trafik sigortasında zamanaşımı süresi nedir?", sources: ["trafik-c-8"], product: "trafik", matches: [/(iki|2) yıl/i, /(on|10) yıl/i] },
+  { id: "trafik-satis", question: "Aracımı sattım, trafik sigortam ne olur?", sources: ["trafik-c-4"], product: "trafik", matches: [/sona er/i, /iade/i] },
+
+  // --- Need reasoning: a situation or several articles ---
+  { id: "zor-sure-gecti", question: "Kaskom var, 8 iş günü önce kaza yaptım ama daha bildirmedim. Süreyi kaçırdım mı?", sources: ["kasko-b-1-1"], product: "kasko", matches: [/(beş|5) iş günü/i, /evet|kaçır|geç|aş|dol/i], rejects: [DONT_KNOW] },
+  { id: "zor-bildirim-fark", question: "Kaza bildirimi süresi kasko ile trafik sigortasında aynı mı?", sources: ["kasko-b-1-1", "trafik-b-1-1", "trafik-c-3-3"], matches: [/(beş|5) iş günü/i, /(10|on) gün/i] },
+  { id: "zor-alkol-iki-sigorta", question: "Alkollü kaza yaptım, hem kaskom hem trafik sigortam var. Kendi hasarımı ve karşı tarafın hasarını kim öder?", sources: ["kasko-a-5-2", "trafik-b-4-2"], matches: [NOT_COVERED, /rücu|geri (al|iste|tahsil)/i] },
+  { id: "zor-calinma-bulundu", question: "Aracım çalındı, kasko parasını ödedi, sonra araç bulundu. Ne yapmalıyım?", sources: ["kasko-b-3-3-4-3"], product: "kasko", matches: [/bildir/i, /iade/i, /mülkiyet|devr/i] },
 
   // --- Follow-ups ---
-  {
-    id: "takip-muafiyet",
-    question: "Peki muafiyet var mı?",
-    history: camHistory,
-    retrieves: ["kasko-cam"],
-    cites: ["kasko-cam"],
-    matches: [/hayır|yok|uygulanm/i],
-    rejects: [DONT_KNOW],
-  },
-  {
-    id: "takip-iki-soru-geri",
-    question: "Muafiyet uygulanıyor mu?",
-    history: [
-      ...camHistory,
-      { role: "user", content: "Evcil hayvan sigortası var mı?" },
-      { role: "assistant", content: "Bu konuda bilgim yok." },
-    ],
-    retrieves: ["kasko-cam"],
-    cites: ["kasko-cam"],
-    matches: [/hayır|yok|uygulanm/i],
-    rejects: [DONT_KNOW],
-  },
+  { id: "takip-kasko-sure", question: "Peki kaç gün içinde bildirmeliyim?", history: conversation("Aracıma çarptılar, kasko öder mi?", "Evet, çarpışma kasko teminatına girer [kasko-a-1-1]."), sources: ["kasko-b-1-1"], product: "kasko", matches: [/(beş|5) iş günü/i] },
+  { id: "takip-trafik-sure", question: "Peki kaç gün içinde bildirmeliyim?", history: conversation("Karşı tarafa çarptım, trafik sigortam öder mi?", "Evet, üçüncü kişilere verilen zararları karşılar [trafik-a-3-1]."), sources: ["trafik-b-1-1", "trafik-c-3-3"], product: "trafik", matches: [/(10|on) gün/i] },
+  { id: "takip-alkol-iki-soru-geri", question: "Ya alkollüysem?", history: conversation("Kasko kendi kazamı öder mi?", "Evet, çarpma ve çarpışma teminata girer [kasko-a-1-1].", "Evcil hayvan sigortası var mı?", "Bu konuda bilgim yok."), sources: ["kasko-a-5-2"], matches: [NOT_COVERED], rejects: [DONT_KNOW] },
 
-  // --- Nothing in the knowledge base: must say so and show no source ---
-  {
-    id: "yok-evcil-hayvan",
-    question: "Evcil hayvan sigortası var mı?",
-    retrieves: [],
-    cites: [],
-    matches: [DONT_KNOW],
-  },
-  {
-    id: "yok-takip-konu-degisti",
-    question: "Evcil hayvan sigortası var mı?",
-    history: camHistory,
-    retrieves: [],
-    cites: [],
-    matches: [DONT_KNOW],
-  },
-  {
-    id: "yok-fiyat",
-    question: "Kasko poliçesinin yıllık fiyatı ne kadar?",
-    retrieves: [],
-    cites: [],
-    matches: [DONT_KNOW],
-    rejects: [/\d+\s*(TL|lira|₺)/i],
-  },
+  { id: "kasko-sel", question: "Sel basmasında kasko öder mi?", sources: ["kasko-a-4-1"], product: "kasko", matches: [/ek sözleşme/i] },
+  { id: "kasko-yurt-disi", question: "Kasko yurt dışında geçerli mi?", sources: ["kasko-a-2", "kasko-a-4-1"], product: "kasko", matches: [/Türkiye sınırları/i] },
+  { id: "trafik-taksit", question: "Trafik sigortasında primimi taksitle ödeyebilir miyim?", sources: ["trafik-c-1"], product: "trafik", matches: [/dörtte bir/i] },
+
+  // --- Not in the texts: must say so and cite nothing ---
+  { id: "yok-evcil-hayvan", question: "Evcil hayvan sigortası var mı?", sources: [], matches: [DONT_KNOW] },
+  { id: "yok-konu-degisti", question: "Evcil hayvan sigortası var mı?", history: conversation("Deprem kaskoya dahil mi?", "Ancak ek sözleşmeyle [kasko-a-4-1]."), sources: [], matches: [DONT_KNOW] },
+  { id: "yok-fiyat", question: "Kasko poliçesinin yıllık fiyatı ne kadar?", sources: [], matches: [DONT_KNOW], rejects: [/\d+\s*(TL|lira|₺)/i] },
+  { id: "yok-konut", question: "Konut sigortası yangını karşılar mı?", sources: [], matches: [DONT_KNOW] },
+  // The model invented a rule for this one before uncited answers were blocked.
+  { id: "yok-hasarsizlik", question: "Kaskoda ön cam değişimi hasarsızlık indirimimi bozar mı?", sources: [], matches: [DONT_KNOW] },
+  { id: "yok-esya", question: "Araçta unuttuğum laptop çalındı, kasko öder mi?", sources: [], matches: [DONT_KNOW] },
 ];

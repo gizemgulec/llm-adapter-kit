@@ -1,12 +1,12 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { RagPipeline, citedSources } from "../src/domain/llm/RagPipeline.js";
-import type { Retriever, RetrievedDocument } from "../src/domain/llm/knowledgeBase.js";
+import { DONT_KNOW_ANSWER, RagPipeline, citedSources } from "../src/domain/llm/RagPipeline.js";
+import type { Retriever, RetrievedDocument } from "../src/domain/llm/Retriever.js";
 import { collect, scriptedProvider, silenceLogs, streamingProvider } from "./helpers.js";
 
 silenceLogs();
 
-const doc: RetrievedDocument = { id: "kasko-cam", content: "Cam kırılması teminatı dahildir.", score: 0.9 };
+const doc: RetrievedDocument = { id: "kasko-cam", title: "kasko-cam başlığı", content: "Cam kırılması teminatı dahildir.", score: 0.9 };
 
 function retrieverReturning(docs: RetrievedDocument[]): Retriever {
   return { retrieve: async () => docs } as unknown as Retriever;
@@ -23,21 +23,51 @@ describe("RagPipeline", () => {
     await new RagPipeline(provider, retrieverReturning([doc])).ask("Cam kırıldı?");
 
     const prompt = promptOf(provider);
-    assert.match(prompt, /\[Kaynak: kasko-cam\] Cam kırılması teminatı dahildir\./);
+    assert.match(prompt, /\[Kaynak: kasko-cam\] kasko-cam başlığı\nCam kırılması teminatı dahildir\./);
     assert.match(prompt, /SORU: Cam kırıldı\?/);
     assert.ok(provider.inputs[0]?.system, "a system prompt is set");
   });
 
-  it("tells the model to say it doesn't know when no document was found", async () => {
-    const provider = scriptedProvider("llm", [{ text: "Bu konuda bilgim yok", model: "m" }]);
-    const result = await new RagPipeline(provider, retrieverReturning([])).ask("Evcil hayvan?");
+  it("answers that it doesn't know, without calling the model, when no document was found", async () => {
+    const provider = scriptedProvider("llm", [{ text: "Uydurma", model: "m" }]);
+    const rag = new RagPipeline(provider, retrieverReturning([]));
+    assert.deepEqual(await rag.ask("Evcil hayvan?"), { answer: DONT_KNOW_ANSWER, sources: [] });
+    assert.deepEqual(await collect((await rag.askStream("Evcil hayvan?")).answer), [DONT_KNOW_ANSWER]);
+    assert.equal(provider.inputs.length, 0);
+  });
 
-    assert.match(promptOf(provider), /elimde belge yok/);
-    assert.deepEqual(result.sources, []);
+  describe("uncited answers", () => {
+    const longer: RetrievedDocument = { id: "kasko-cam-2", title: "x", content: "x", score: 0.8 };
+    const streamed = async (chunks: string[], docs = [doc]) =>
+      collect((await new RagPipeline(streamingProvider("llm", chunks), retrieverReturning(docs)).askStream("?")).answer);
+
+    it("are replaced, in ask and in askStream", async () => {
+      const provider = scriptedProvider("llm", [{ text: "Genel şartlara göre evet.", model: "m" }]);
+      const result = await new RagPipeline(provider, retrieverReturning([doc])).ask("?");
+      assert.deepEqual(result, { answer: DONT_KNOW_ANSWER, sources: [] });
+      assert.deepEqual(await streamed(["Genel şartlara ", "göre evet."]), [DONT_KNOW_ANSWER]);
+    });
+
+    it("include answers that cite a document that wasn't retrieved", async () => {
+      assert.deepEqual(await streamed(["Evet [kasko-uydurma]."]), [DONT_KNOW_ANSWER]);
+      // "kasko-cam" arrives as the start of an id that wasn't retrieved
+      assert.deepEqual(await streamed(["Evet [kasko-cam", "-9]."]), [DONT_KNOW_ANSWER]);
+    });
+
+    it("are held back until the first citation, then the rest is streamed", async () => {
+      assert.deepEqual(await streamed(["Evet ", "[kasko-cam", "-2].", " Ayrıca", " bu."], [longer]), ["Evet [kasko-cam-2].", " Ayrıca", " bu."]);
+    });
+
+    it("close the provider stream when the caller stops early", async () => {
+      const provider = streamingProvider("llm", ["Evet [kasko-cam].", " a", " b"]);
+      const { answer } = await new RagPipeline(provider, retrieverReturning([doc])).askStream("?");
+      for await (const _ of answer) break;
+      assert.ok(provider.closed());
+    });
   });
 
   describe("cited sources", () => {
-    const trafik: RetrievedDocument = { id: "trafik-zorunlu", content: "Trafik sigortası zorunludur.", score: 0.8 };
+    const trafik: RetrievedDocument = { id: "trafik-zorunlu", title: "trafik-zorunlu başlığı", content: "Trafik sigortası zorunludur.", score: 0.8 };
 
     it("returns only the retrieved documents the answer cites", async () => {
       const provider = scriptedProvider("llm", [{ text: "Evet [kasko-cam]", model: "m" }]);
@@ -62,7 +92,7 @@ describe("RagPipeline", () => {
     }
 
     it("matches whole ids only", () => {
-      const longer: RetrievedDocument = { id: "kasko-cam-2", content: "x", score: 0.8 };
+      const longer: RetrievedDocument = { id: "kasko-cam-2", title: "kasko-cam-2 başlığı", content: "x", score: 0.8 };
       assert.deepEqual(citedSources("Bkz. [kasko-cam-2]", [doc, longer]), [longer]);
     });
   });
@@ -132,7 +162,7 @@ describe("RagPipeline", () => {
     });
 
     it("prefers the newest earlier question that finds documents", async () => {
-      const trafik: RetrievedDocument = { id: "trafik-zorunlu", content: "Zorunlu.", score: 0.8 };
+      const trafik: RetrievedDocument = { id: "trafik-zorunlu", title: "trafik-zorunlu başlığı", content: "Zorunlu.", score: 0.8 };
       const retriever = {
         retrieve: async (query: string) => {
           if (query.startsWith("Trafik?\n")) return [trafik];
@@ -179,9 +209,9 @@ describe("RagPipeline", () => {
   });
 
   it("askStream returns the sources and streams the answer", async () => {
-    const provider = streamingProvider("llm", ["Ev", "et"]);
+    const provider = streamingProvider("llm", ["Evet [kasko-cam].", " Dahil."]);
     const { sources, answer } = await new RagPipeline(provider, retrieverReturning([doc])).askStream("Cam kırıldı?");
     assert.deepEqual(sources, [doc]);
-    assert.deepEqual(await collect(answer), ["Ev", "et"]);
+    assert.deepEqual(await collect(answer), ["Evet [kasko-cam].", " Dahil."]);
   });
 });

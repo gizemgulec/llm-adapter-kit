@@ -15,14 +15,14 @@ You ask an insurance question on your phone → the app hits a backend → the b
 ## The architecture (and why)
 
 - **Adapter pattern** — every LLM provider (Gemini, a mock for testing) is wrapped behind one shared `LLMProvider` interface. The rest of the app never knows *which* provider it's talking to. Swap providers → write one adapter, change nothing else.
-- **Strategy** — the backend picks the Gemini model by how demanding the question is. If the answer needs at most one document, a fast, cheap model handles it; if it has to combine several, a stronger one does. The number of documents found decides, so choosing costs no extra LLM call.
+- **Strategy** — the backend picks the Gemini model by how demanding the question is. Most questions go to a fast, cheap model; comparisons, several questions at once and long descriptions go to a stronger one. Simple rules decide, so choosing costs no extra LLM call.
 - **Factory** — `ProviderFactory` builds a provider by name (`"gemini"`, `"mock"`). A small building block the backend doesn't use yet.
 - **Orchestration** — chaining (multi-step pipelines), routing (classify a request, send it down the right path), and a multi-turn **agent loop** that uses the provider's native function calling to decide which tools to call. Tools are declared once in a provider-neutral format; the Gemini adapter translates them.
-- **RAG** — embedding-based semantic search (Gemini embeddings + cosine similarity) finds the relevant documents *before* answering, so the model responds from real content and hallucinates far less. It matches by meaning, not keywords: "ön camım çatladı" still finds the windshield document. Answers cite their source documents. No matching doc? It says "I don't know."
+- **RAG** — the knowledge base is the official general terms of Turkish kasko (comprehensive) and compulsory traffic insurance, split by article. Embedding-based semantic search (Gemini embeddings + cosine similarity) finds the relevant articles *before* answering, by meaning rather than keywords. Answers cite their articles, and an answer that cites nothing is replaced with "I don't know" before the user sees it.
 - **Resilience** — retries transient errors (rate limits, 5xx, network) with exponential backoff, and fails fast on permanent ones like an invalid key. If a provider keeps failing, it falls back to the next one. If every provider is down, the app gets an honest "try again later", never a made-up answer. Every call has a time limit (30s for the model, 10s for embeddings), and a request that hangs is cancelled instead of keeping the user waiting.
 - **Backend proxy** — the API key lives on the server, never on the device. The mobile app only ever talks to my own backend.
 - **Streaming** — the answer appears on the phone as it's generated. Every provider can stream, the backend sends the answer chunk by chunk as NDJSON, followed by the sources it cites (`POST /ask/stream`), and the app reads it with `expo/fetch`. Fallback still works for streams, until the first chunk arrives.
-- **Conversation** — follow-up questions work ("Is the windshield covered?" → "Is there a deductible?"). The app keeps the chat and sends recent turns with each question, so the backend stays stateless. A follow-up that doesn't name its topic is searched together with the recent questions.
+- **Conversation** — follow-up questions work ("Does kasko cover a crash?" → "What if I was drunk?"). The app keeps the chat and sends recent turns with each question, so the backend stays stateless. A follow-up that doesn't name its topic is searched together with the recent questions.
 - **React Native app** — a real Expo chat app that ties it all together, end to end.
 
 ## Tech
@@ -43,6 +43,9 @@ npx expo start
 # Tests (no API key or network needed)
 npm test
 
+# After changing a text in knowledge/: update the stored embeddings
+npm run ingest
+
 # Evals: ask the real pipeline questions with known answers (needs the API key, uses quota)
 npm run eval
 ```
@@ -50,11 +53,12 @@ npm run eval
 ## Current limitations
 
 - Only one real provider (Gemini) so far. The fallback switches between two Gemini models, so it doesn't help if Gemini itself is down. The Mock is used for testing only.
-- The knowledge base is a small in-memory set of documents, not a vector database.
+- The knowledge base covers only the general terms of two insurance types. It knows nothing about prices, discounts, coverage limits or your own policy, and it is a snapshot from December 2026 that has to be updated by hand.
+- Vectors are stored in a JSON file and searched in memory, not in a vector database.
+- An answer that cites an article can still contain a sentence the article doesn't support. This is a learning project, not insurance or legal advice.
 - The backend exposes the RAG flow; chaining, routing and the agent are runnable examples that aren't served by the API yet.
-- The model choice looks only at how many documents were found, so a tricky question about a single document still goes to the cheap model.
+- The model choice follows simple rules, so a tricky but short question still goes to the cheap model.
 - Single backend instance.
-- Sources are the documents the answer cites, so an answer that forgets to cite shows no sources.
 
 ## What I learned
 

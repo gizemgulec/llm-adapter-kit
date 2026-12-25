@@ -1,76 +1,63 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { Retriever, knowledgeBase, MIN_RELEVANCE_SCORE } from "../src/domain/llm/knowledgeBase.js";
+import { Retriever } from "../src/domain/llm/Retriever.js";
+import type { EmbeddedChunk } from "../src/domain/llm/knowledgeBase.js";
 import { ProviderUnavailableError } from "../src/domain/llm/errors.js";
 import type { EmbeddingProvider } from "../src/domain/llm/types.js";
 import { httpError, silenceLogs } from "./helpers.js";
 
 silenceLogs();
 
-const [cam, hasar, trafik] = knowledgeBase.map((doc) => doc.id);
-
 // Each document gets its own axis, so a question's similarity to it is easy to control.
-// Questions are looked up in `questions`.
-function fakeEmbedder(questions: Record<string, number[]>, options: { failFirst?: Error } = {}) {
-  let calls = 0;
-  let failed = false;
-  const docVectors = new Map(knowledgeBase.map((doc, i) => [doc.content, knowledgeBase.map((_, j) => (i === j ? 1 : 0))]));
-  const embedder: EmbeddingProvider & { calls: () => number } = {
+const documents: EmbeddedChunk[] = [
+  { id: "cam", title: "Cam", content: "c", vector: [1, 0, 0] },
+  { id: "hasar", title: "Hasar", content: "h", vector: [0, 1, 0] },
+  { id: "trafik", title: "Trafik", content: "t", vector: [0, 0, 1] },
+];
+
+function embedderReturning(vector: number[], errors: Error[] = []) {
+  const calls: { text: string; purpose: string }[] = [];
+  const embedder: EmbeddingProvider = {
     name: "fake",
-    calls: () => calls,
-    async embed(text) {
-      calls++;
-      if (options.failFirst && !failed) {
-        failed = true;
-        throw options.failFirst;
-      }
-      const vector = docVectors.get(text) ?? questions[text];
-      if (!vector) throw new Error(`no vector for "${text}"`);
+    async embed(text, purpose) {
+      calls.push({ text, purpose });
+      const error = errors.shift();
+      if (error) throw error;
       return vector;
     },
   };
-  return embedder;
+  return { embedder, calls };
 }
 
 const ids = (docs: { id: string }[]) => docs.map((doc) => doc.id);
 
 describe("Retriever", () => {
-  it("returns the document the question is about", async () => {
-    const retriever = new Retriever(fakeEmbedder({ q: [1, 0.1, 0] }));
-    assert.deepEqual(ids(await retriever.retrieve("q")), [cam]);
+  it("returns the document the question is about, without its vector", async () => {
+    const [doc, ...rest] = await new Retriever(embedderReturning([1, 0, 0]).embedder, documents).retrieve("q");
+    assert.deepEqual(doc, { id: "cam", title: "Cam", content: "c", score: 1 });
+    assert.deepEqual(rest, []);
   });
 
-  it(`returns nothing when no document reaches MIN_RELEVANCE_SCORE (${MIN_RELEVANCE_SCORE})`, async () => {
-    // cosine similarity 0.707 with two documents: related, but not relevant enough
-    const retriever = new Retriever(fakeEmbedder({ q: [1, 1, 0] }));
-    assert.deepEqual(await retriever.retrieve("q"), []);
+  it("leaves out documents below the minimum score", async () => {
+    const retriever = new Retriever(embedderReturning([1, 1, 0]).embedder, documents); // similarity 0.707
+    assert.deepEqual(await retriever.retrieve("q", 4, 0.75), []);
+    assert.deepEqual(ids(await retriever.retrieve("q", 4, 0.7)), ["cam", "hasar"]);
   });
 
   it("sorts by score and keeps the best topN", async () => {
-    const retriever = new Retriever(fakeEmbedder({ q: [1, 3, 2] }));
-    const docs = await retriever.retrieve("q", 2, 0);
-    assert.deepEqual(ids(docs), [hasar, trafik]);
-    assert.ok(Math.abs(docs[0]!.score - 3 / Math.sqrt(14)) < 1e-9);
+    const docs = await new Retriever(embedderReturning([1, 3, 2]).embedder, documents).retrieve("q", 2, 0);
+    assert.deepEqual(ids(docs), ["hasar", "trafik"]);
   });
 
-  it("embeds the documents once and reuses them for later questions", async () => {
-    const embedder = fakeEmbedder({ a: [1, 0, 0], b: [0, 1, 0] });
-    const retriever = new Retriever(embedder);
-    await retriever.retrieve("a");
-    await retriever.retrieve("b");
-    assert.equal(embedder.calls(), knowledgeBase.length + 2);
+  it("embeds only the question, as a question", async () => {
+    const { embedder, calls } = embedderReturning([1, 0, 0]);
+    await new Retriever(embedder, documents).retrieve("soru");
+    assert.deepEqual(calls, [{ text: "soru", purpose: "question" }]);
   });
 
-  it("shares one document computation between concurrent first requests", async () => {
-    const embedder = fakeEmbedder({ q: [1, 0, 0] });
-    const retriever = new Retriever(embedder);
-    await Promise.all(Array.from({ length: 5 }, () => retriever.retrieve("q")));
-    assert.equal(embedder.calls(), knowledgeBase.length + 5);
-  });
-
-  it("throws ProviderUnavailableError when embedding fails, and doesn't cache the failure", async () => {
-    const retriever = new Retriever(fakeEmbedder({ q: [1, 0, 0] }, { failFirst: httpError(400) }));
+  it("throws ProviderUnavailableError when embedding fails, and works again afterwards", async () => {
+    const retriever = new Retriever(embedderReturning([1, 0, 0], [httpError(400)]).embedder, documents);
     await assert.rejects(retriever.retrieve("q"), ProviderUnavailableError);
-    assert.deepEqual(ids(await retriever.retrieve("q")), [cam]);
+    assert.deepEqual(ids(await retriever.retrieve("q")), ["cam"]);
   });
 });

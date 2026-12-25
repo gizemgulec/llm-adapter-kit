@@ -1,119 +1,54 @@
 // src/domain/llm/knowledgeBase.ts
-import type { EmbeddingProvider } from "./types.js";
-import { cosineSimilarity } from "./embeddings.js";
-import { ProviderUnavailableError, describeError } from "./errors.js";
-import { withRetry } from "./retry.js";
-import { withTimeout } from "./timeout.js";
+import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
+import { chunkMarkdown, type KnowledgeChunk } from "./chunking.js";
 
-// Time limit for one embedding call. Embeddings are much faster than generating an answer.
-export const EMBEDDING_TIMEOUT_MS = 10_000;
+// The knowledge base: official general terms, stored as Markdown in knowledge/ (each file names its source).
+// The embeddings are computed ahead of time by `npm run ingest` and stored in knowledge/index.json,
+// so starting the server costs no embedding calls.
+const KNOWLEDGE_FILES = ["kasko", "trafik"];
+const KNOWLEDGE_DIR = new URL("../../../knowledge/", import.meta.url);
+export const INDEX_URL = new URL("index.json", KNOWLEDGE_DIR);
 
-// A mock knowledge base. In a real application, this would contain the insurer's policy text,
-// documents, and so on. For now, we are starting with a few short "documents."
-export const knowledgeBase = [
-  {
-    id: "kasko-cam",
-    keywords: ["cam", "kırılma", "kasko"],
-    content:
-      "Kasko poliçesinde cam kırılması teminatı standart olarak dahildir. " +
-      "Ön cam, yan camlar ve arka cam, muafiyet uygulanmadan karşılanır.",
-  },
-  {
-    id: "kasko-hasar-sure",
-    keywords: ["hasar", "başvuru", "süre", "kaç gün"],
-    content:
-      "Hasar başvurusu, olayın gerçekleşmesinden itibaren 5 iş günü içinde yapılmalıdır. " +
-      "Başvurular mobil uygulama veya çağrı merkezi üzerinden alınır.",
-  },
-  {
-    id: "trafik-zorunlu",
-    keywords: ["trafik", "zorunlu", "yasal"],
-    content:
-      "Trafik sigortası yasal olarak zorunludur ve üçüncü şahıslara verilen zararları karşılar. " +
-      "Aracın kendi hasarını kapsamaz; onun için kasko gerekir.",
-  },
-];
-
-export interface RetrievedDocument {
-  id: string;
-  content: string;
-  score: number;
+export interface KnowledgeIndex {
+  model: string;
+  // By chunk id. `hash` identifies the embedded text; `vector` is base64 of little-endian float32 values.
+  chunks: Record<string, { hash: string; vector: string }>;
 }
 
-// Minimum cosine similarity for a document to count as relevant.
-// Measured with gemini-embedding-001 on 15 sample questions: every question's main document
-// scored >= 0.766, while unrelated documents scored 0.52–0.73 (with gemini-embedding-001,
-// even off-topic text scores above 0.5). Re-measure when the documents or the embedding model change.
-export const MIN_RELEVANCE_SCORE = 0.75;
+export type EmbeddedChunk = KnowledgeChunk & { vector: number[] };
 
-type DocVector = { id: string; content: string; vector: number[] };
+export function readChunks(): KnowledgeChunk[] {
+  return KNOWLEDGE_FILES.flatMap((name) =>
+    chunkMarkdown(name, readFileSync(new URL(`${name}.md`, KNOWLEDGE_DIR), "utf8"))
+  );
+}
 
-// VEKTÖR ARAMA: Soruyu embedding'e çevir, en anlamca yakın belgeleri bul.
-// Artık kelime eşleşmesine değil, ANLAM yakınlığına bakıyor.
-export class Retriever {
-  // Document vectors are computed once and cached. Caching the promise (not the result)
-  // means concurrent first requests share one computation instead of each embedding every document.
-  private docVectors: Promise<DocVector[]> | null = null;
+// The title is embedded too: many articles don't say which insurance they belong to.
+export const embeddingText = (chunk: KnowledgeChunk) => `${chunk.title}\n${chunk.content}`;
+export const hashText = (text: string) => createHash("sha256").update(text).digest("hex").slice(0, 16);
 
-  private readonly timeoutMs: number;
+export const encodeVector = (vector: number[]) => Buffer.from(new Float32Array(vector).buffer).toString("base64");
+export function decodeVector(encoded: string): number[] {
+  const bytes = Uint8Array.from(Buffer.from(encoded, "base64"));
+  return Array.from(new Float32Array(bytes.buffer));
+}
 
-  constructor(
-    private readonly embedder: EmbeddingProvider,
-    options: { timeoutMs?: number } = {}
-  ) {
-    this.timeoutMs = options.timeoutMs ?? EMBEDDING_TIMEOUT_MS;
+// Joins the texts with their stored embeddings. Fails if they don't belong together:
+// an outdated index would silently return wrong documents.
+export function loadKnowledge(
+  model: string,
+  chunks: KnowledgeChunk[] = readChunks(),
+  index: KnowledgeIndex = JSON.parse(readFileSync(INDEX_URL, "utf8")) as KnowledgeIndex
+): EmbeddedChunk[] {
+  if (index.model !== model) {
+    throw new Error(`Embedding dizini "${index.model}" ile üretilmiş, "${model}" bekleniyordu. "npm run ingest" çalıştırın.`);
   }
-
-  async retrieve(
-    question: string,
-    topN = 2,
-    minScore = MIN_RELEVANCE_SCORE
-  ): Promise<RetrievedDocument[]> {
-    const [docVectors, questionVector] = await Promise.all([
-      this.getDocVectors(),
-      this.embed(question),
-    ]);
-
-    // Her belge için benzerlik skorunu hesapla
-    const scored = docVectors.map((doc) => ({
-      id: doc.id,
-      content: doc.content,
-      score: cosineSimilarity(questionVector, doc.vector),
-    }));
-
-    // Skora göre sırala, eşiğin üstündekilerden en iyi N tanesini al
-    return scored
-      .sort((a, b) => b.score - a.score)
-      .filter((item) => item.score >= minScore)
-      .slice(0, topN);
-  }
-
-  private getDocVectors(): Promise<DocVector[]> {
-    this.docVectors ??= Promise.all(
-      knowledgeBase.map(async (doc) => ({
-        id: doc.id,
-        content: doc.content,
-        vector: await this.embed(doc.content),
-      }))
-    ).catch((err: unknown) => {
-      this.docVectors = null; // don't cache a failure; the next request tries again
-      throw err;
-    });
-    return this.docVectors;
-  }
-
-  // Retries transient errors, but never falls back to another embedding model:
-  // its vectors wouldn't be comparable with the cached document vectors.
-  private async embed(text: string): Promise<number[]> {
-    try {
-      return await withRetry(() =>
-        withTimeout(this.timeoutMs, (signal) => this.embedder.embed(text, signal))
-      );
-    } catch (err) {
-      throw new ProviderUnavailableError(
-        `Embedding servisi (${this.embedder.name}) başarısız oldu: ${describeError(err)}`,
-        err
-      );
+  return chunks.map((chunk) => {
+    const stored = index.chunks[chunk.id];
+    if (stored?.hash !== hashText(embeddingText(chunk))) {
+      throw new Error(`"${chunk.id}" için embedding güncel değil. "npm run ingest" çalıştırın.`);
     }
-  }
+    return { ...chunk, vector: decodeVector(stored.vector) };
+  });
 }

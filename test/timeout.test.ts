@@ -4,7 +4,7 @@ import { withTimeout } from "../src/domain/llm/timeout.js";
 import { withRetry } from "../src/domain/llm/retry.js";
 import { ProviderTimeoutError, ProviderUnavailableError } from "../src/domain/llm/errors.js";
 import { FallbackProvider } from "../src/domain/llm/FallbackProvider.js";
-import { Retriever } from "../src/domain/llm/knowledgeBase.js";
+import { Retriever } from "../src/domain/llm/Retriever.js";
 import type { LLMProvider } from "../src/domain/llm/types.js";
 import { collect, hangingProvider, scriptedProvider, silenceLogs, streamingProvider } from "./helpers.js";
 
@@ -124,22 +124,21 @@ describe("FallbackProvider timeouts", () => {
 });
 
 describe("Retriever timeouts", () => {
-  it("throws ProviderUnavailableError when embedding hangs, and cancels every request", async () => {
-    // The question and the documents are embedded in parallel, each with its own time limit.
+  it("throws ProviderUnavailableError when embedding hangs, and cancels the request", async () => {
     const signals: (AbortSignal | undefined)[] = [];
     const retriever = new Retriever(
       {
         name: "hung",
-        embed: (_text, signal) => {
+        embed: (_text, _purpose, signal) => {
           signals.push(signal);
           return new Promise(() => {});
         },
       },
+      [],
       { timeoutMs: 20 }
     );
     await assert.rejects(retriever.retrieve("q"), ProviderUnavailableError);
-    await delay(20); // the first timeout rejects retrieve(); give the others time to fire
-    assert.ok(signals.length > 1);
-    assert.ok(signals.every((signal) => signal?.aborted));
+    assert.equal(signals.length, 1); // a timeout isn't retried
+    assert.ok(signals[0]?.aborted);
   });
 });

@@ -12,7 +12,9 @@ import { citedSources } from "../src/domain/llm/RagPipeline.js";
 import { cases, type EvalCase } from "./cases.js";
 import { checkAnswer } from "./check.js";
 
-const CONCURRENCY = 4; // more hits Gemini's rate limit sooner
+const CONCURRENCY = 4;
+// The free tier allows about 15 flash-lite requests per minute; a faster run would report errors.
+const START_INTERVAL_MS = 4_500;
 
 type Result = {
   id: string;
@@ -71,9 +73,16 @@ async function runCase(testCase: EvalCase): Promise<Result> {
 const ICONS = { pass: "✅", fail: "❌", error: "⚠️ " };
 const results: Result[] = [];
 const queue = [...selected];
+let nextStart = 0;
+async function waitForTurn() {
+  const wait = nextStart - performance.now();
+  nextStart = Math.max(nextStart, performance.now()) + START_INTERVAL_MS;
+  if (wait > 0) await new Promise((resolve) => setTimeout(resolve, wait));
+}
 await Promise.all(
   Array.from({ length: CONCURRENCY }, async () => {
     for (let next = queue.shift(); next; next = queue.shift()) {
+      await waitForTurn();
       const result = await runCase(next);
       results.push(result);
       print(`${ICONS[result.status]} ${result.id} (${result.seconds.toFixed(1)} sn)${result.usedFallback ? " [yedek model denendi]" : ""}`);

@@ -29,6 +29,7 @@ const TIMEOUT_MESSAGE = "Sunucu zamanında cevap vermedi. Bağlantını kontrol 
 
 type Source = {
   id: string;
+  title: string;
   content: string;
   score: number;
 };
@@ -220,7 +221,7 @@ export default function App() {
             <View style={styles.empty}>
               <Text style={styles.subtitle}>Poliçen hakkında bir soru sor</Text>
               <Text style={styles.emptyHint}>
-                Örn: Kasko cam kırılması karşılanıyor mu? Ardından "Peki muafiyet var mı?" gibi takip
+                Örn: Alkollü kaza yaparsam kasko öder mi? Ardından "Peki trafik sigortası?" gibi takip
                 soruları sorabilirsin.
               </Text>
             </View>
@@ -249,8 +250,8 @@ export default function App() {
                     <Text style={styles.sourcesLabel}>Kaynaklar:</Text>
                     {message.sources?.map((source) => (
                       <View key={source.id} style={styles.source}>
-                        <Text style={styles.sourceId}>{source.id}</Text>
-                        <Text style={styles.sourceText}>{source.content}</Text>
+                        <Text style={styles.sourceTitle}>{source.title}</Text>
+                        <Text style={styles.sourceText} numberOfLines={6}>{source.content}</Text>
                       </View>
                     ))}
                   </View>
@@ -265,7 +266,7 @@ export default function App() {
           <View style={styles.inputRow}>
             <TextInput
               style={styles.input}
-              placeholder={messages.length ? "Bir soru daha sor…" : "Örn: Kasko cam kırılması karşılanıyor mu?"}
+              placeholder={messages.length ? "Bir soru daha sor…" : "Örn: Deprem hasarı kaskoya dahil mi?"}
               placeholderTextColor="#999"
               value={question}
               onChangeText={setQuestion}
@@ -333,7 +334,7 @@ const styles = StyleSheet.create({
   sources: { marginTop: 12 },
   sourcesLabel: { fontWeight: "700", marginBottom: 4, color: "#1a1a2e" },
   source: { borderTopWidth: 1, borderTopColor: "#eee", paddingTop: 8, marginTop: 8 },
-  sourceId: { fontSize: 13, fontWeight: "600", color: "#666", marginBottom: 4 },
+  sourceTitle: { fontSize: 13, fontWeight: "600", color: "#666", marginBottom: 4 },
   sourceText: { fontSize: 14, lineHeight: 20, color: "#555" },
   inputBar: {
     borderTopWidth: 1,

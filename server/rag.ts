@@ -3,7 +3,8 @@
 // so the evals measure exactly what users get.
 import { RagPipeline } from "../src/domain/llm/RagPipeline.js";
 import { FallbackProvider } from "../src/domain/llm/FallbackProvider.js";
-import { Retriever } from "../src/domain/llm/knowledgeBase.js";
+import { Retriever } from "../src/domain/llm/Retriever.js";
+import { loadKnowledge } from "../src/domain/llm/knowledgeBase.js";
 import { ModelStrategy } from "../src/domain/llm/ModelStrategy.js";
 import { TaskRouter } from "../src/domain/llm/TaskRouter.js";
 import { GeminiEmbeddingAdapter } from "../src/domain/llm/adapters/GeminiEmbeddingAdapter.js";
@@ -19,5 +20,6 @@ export function createRag(apiKey: string): RagPipeline {
     cheap: new FallbackProvider([cheap, reasoning]),
     reasoning: new FallbackProvider([reasoning, cheap]),
   });
-  return new RagPipeline(provider, new Retriever(new GeminiEmbeddingAdapter(apiKey)));
+  const embedder = new GeminiEmbeddingAdapter(apiKey);
+  return new RagPipeline(provider, new Retriever(embedder, loadKnowledge(embedder.name)));
 }

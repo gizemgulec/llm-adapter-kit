@@ -17,7 +17,8 @@ npx tsx server/index.ts   # backend proxy on :3000, or $PORT (POST /ask, POST /a
 npx tsx src/main.ts       # CLI demo: runs four sample questions through RagPipeline
 npm run typecheck         # tsc --noEmit (mobile/ is excluded; strict, noUncheckedIndexedAccess, exactOptionalPropertyTypes)
 npm test                  # all unit tests (node:test via tsx)
-npm run eval              # asks the real pipeline the questions in eval/cases.ts (needs GEMINI_API_KEY, uses quota)
+npm run ingest            # re-embeds changed texts in knowledge/ into knowledge/index.json (needs GEMINI_API_KEY)
+npm run eval              # asks the real pipeline the questions in eval/cases.ts (needs GEMINI_API_KEY, uses quota, ~2.5 min)
 npm run eval -- takip -v  # only cases whose id contains "takip"; -v shows answers and logs
 npx tsx --test test/retry.test.ts                                     # one test file
 npx tsx --test --test-name-pattern="closes the provider" test/*.test.ts # tests whose name matches
@@ -32,10 +33,10 @@ Tests:
 - The routes live in `server/app.ts` (`createApp(rag)`), separate from `server/rag.ts` (which wires the real providers) and `server/index.ts` (which listens), so `test/server.test.ts` can run the real app against a fake pipeline on a random port.
 
 Evals (`eval/`):
-- `cases.ts` holds questions with the documents to retrieve, the documents to cite, and patterns the answer must (not) match. `check.ts` applies them; there is no LLM judge. Add a case whenever a wrong answer is found.
+- `cases.ts` holds questions with the documents that answer them and patterns the answer must (not) match. `check.ts` applies them; there is no LLM judge. Add a case whenever a wrong answer is found.
 - Run them after changing a model, the prompt, the relevance threshold, the routing rule or the documents. They run the wiring in `server/rag.ts`, the same as the server.
 - `error` means no answer arrived (e.g. quota), not a wrong answer. The exit code is 0 only when every case passes.
-- The free tier allows 20 `gemini-3.6-flash` requests per day; a full run needs at least 3. Once that runs out, two-document questions fall back to flash-lite.
+- Free-tier limits: 20 `gemini-3.6-flash` requests per day (after that, its questions fall back to flash-lite), about 15 flash-lite requests per minute (so `run.ts` spaces the cases out), and 100 embeddings per minute.
 
 Mobile (run from `mobile/`):
 
@@ -57,8 +58,9 @@ Everything in `src/domain/llm/` depends only on the provider interfaces in `type
 - **Composition around providers**:
   - `ProviderFactory` creates a provider by name (`"gemini"`/`"mock"`). Nothing uses it yet.
   - `ModelStrategy` holds the Gemini model for each task type: `"cheap"` (`gemini-3.5-flash-lite`) and `"reasoning"` (`gemini-3.6-flash`).
-  - `TaskRouter` is itself an `LLMProvider`. It sends each request to the provider for `CompletionInput.task` (`"reasoning"` if unset). `RagPipeline` sets the task: more than one retrieved document → `"reasoning"`, otherwise `"cheap"`.
-    - Measured on 10 questions: flash-lite answered in 1–4s and was right on all 7 that needed at most one document, but failed 2 of the 3 that needed two combined. Re-measure when the models or docs change.
+  - `TaskRouter` is itself an `LLMProvider`. It sends each request to the provider for `CompletionInput.task` (`"reasoning"` if unset). `RagPipeline` sets the task with `taskFor(question)`: comparisons, several questions at once and questions over 120 characters → `"reasoning"`, otherwise `"cheap"`.
+    - The number of documents found used to decide, but with the real texts almost every question finds several.
+    - flash-lite alone also passed the harder eval cases, so the benefit of the stronger model is unproven. Compare them with `npm run eval` before extending the rule.
   - `FallbackProvider` is itself an `LLMProvider`. It tries each wrapped provider in order, wrapping each call in `withRetry`.
   - `withRetry` (`retry.ts`) uses exponential backoff and retries only transient errors: 408, 429, 5xx, and network errors with no `status`. Other HTTP errors (e.g. 400 invalid key) fail immediately and move on to the next provider.
   - When every provider fails, `FallbackProvider` throws `AllProvidersFailedError`. The server maps it to a 503 with a user-facing "try again later" message (an `error` event on `/ask/stream`). Any other error is a 500.
@@ -74,16 +76,21 @@ Everything in `src/domain/llm/` depends only on the provider interfaces in `type
   - `RagPipeline.askStream` runs retrieval first, then returns `{ sources, answer }` with `answer` as the stream.
   - `POST /ask/stream` responds with NDJSON, one event per line: `delta` events, then `sources` (the cited ones, which are only known once the answer is complete), then `done`, or `error` if it fails after starting. Validation errors are a normal 400 JSON response.
   - The mobile app reads the stream with `fetch` from `expo/fetch`, because React Native's built-in `fetch` can't stream response bodies.
-- **RAG** (`RagPipeline` → `Retriever` in `knowledgeBase.ts` → `EmbeddingProvider`):
-  - The knowledge base is an in-memory array of insurance docs.
+- **RAG** (`RagPipeline` → `Retriever` → `EmbeddingProvider`):
+  - **Knowledge base** (`knowledge/`): the official general terms of kasko and compulsory traffic insurance as Markdown, one `##` heading per article. Each file starts with its source, date and omitted parts.
+    - The texts are legal: change them only to match the official source. The traffic terms include the amendment in force from 1/1/2027.
+    - They are general terms, so questions about prices, discounts, coverage limits or a specific policy have no answer there.
+    - `chunking.ts` splits articles into chunks of up to 1000 characters and repeats a list's introduction in every part, so an excluded item isn't read as covered. Ids look like `kasko-a-5-2`.
+    - `npm run ingest` stores the vectors in `knowledge/index.json` (committed). Run it after changing a text or the chunking; `loadKnowledge` and a unit test fail when the index is out of date.
   - Embeddings go through the `EmbeddingProvider` interface in `types.ts`, implemented by `GeminiEmbeddingAdapter` (`gemini-embedding-001`). `RagPipeline` takes an `LLMProvider` and a `Retriever`, never an API key.
-  - `Retriever` computes the doc vectors lazily and caches them per instance, for the life of the process. It caches the promise, so concurrent first requests share one computation, and a failed computation isn't cached.
+  - `embed(text, purpose)` takes `"question"` or `"document"` (Gemini's `taskType`), which ranked the right article higher in testing. At runtime only the question is embedded.
   - `Retriever` retries transient embedding errors through `withRetry`, then throws `ProviderUnavailableError` (from `errors.ts`, the base class of `AllProvidersFailedError`). The server maps any `ProviderUnavailableError` to 503.
   - There is deliberately no fallback to another embedding model: vectors from different models aren't comparable, so the documents and the question must be embedded by the same provider.
-  - Retrieval ranks docs by cosine similarity (`topN=2`, `minScore = MIN_RELEVANCE_SCORE = 0.75`, measured for `gemini-embedding-001`; re-measure if the model or docs change).
+  - Retrieval ranks chunks by cosine similarity (`MAX_DOCUMENTS = 8`, `MIN_RELEVANCE_SCORE = 0.67`; the comments in `Retriever.ts` hold the measurements). The threshold only drops clearly unrelated questions: no value separates answerable from unanswerable ones.
+  - **Uncited answers are never shown.** `onlyGrounded` holds the stream back until the answer cites a retrieved document, and replaces it with `DONT_KNOW_ANSWER` if it never does. When no document is found, the model isn't called. This was added because the model invented a rule and attributed it to the general terms. An invented sentence next to a cited one still gets through.
   - The prompt asks the model to cite `[kaynak-id]` and to answer "Bu konuda bilgim yok" when the context is insufficient.
   - `ask()` returns `{ answer, sources }`. The server spreads this into the `/ask` response, and the mobile app renders `sources`.
-  - **Only cited sources are shown.** `citedSources(answer, docs)` in `RagPipeline.ts` keeps the retrieved docs whose id appears in the answer as a whole token (`[kasko-cam]`, `[Kaynak: kasko-cam]`, `[a, b]`).
+  - **Only cited sources are shown.** `citedSources(answer, docs)` in `RagPipeline.ts` keeps the retrieved docs whose id appears in the answer as a whole token (`[kasko-a-6]`, `[Kaynak: kasko-a-6]`, `[a, b]`).
     - `ask()` applies it. `askStream()` returns all retrieved docs, and the server applies it once the stream ends.
     - An answer that cites nothing ("Bu konuda bilgim yok") shows no sources. Showing none is better than showing a wrong one.
     - The mobile app hides the citation tags when it renders an answer (`displayAnswer` in `mobile/answerText.ts`). The message keeps the original text, so history still carries the citations. It recognizes only ids that contain a hyphen, so give new docs hyphenated ASCII ids.
@@ -93,11 +100,10 @@ Everything in `src/domain/llm/` depends only on the provider interfaces in `type
   - The server validates it in `server/app.ts`: 400 on a malformed item or on content over `MAX_HISTORY_MESSAGE_LENGTH`. It drops empty turns, keeps the last `MAX_HISTORY_MESSAGES` (10), and starts on a user turn.
   - `RagPipeline.ask/askStream(question, history)` puts `history` before the current prompt. Only the current question's prompt carries documents.
   - Retrieval for follow-ups (`findDocuments`): search with the question alone. If nothing is found, search with each of the last 3 user questions prepended (in parallel), and use the newest one that finds documents.
-    - It looks further back than one question because of cases like cam → evcil hayvan (no docs) → "Muafiyet var mı?", where the topic is two questions back.
+    - It looks further back than one question because of cases like kasko → evcil hayvan (no docs) → "Ya alkollüysem?", where the topic is two questions back.
     - Always prepending the previous question pulled the previous topic's document into unrelated questions; no threshold separated the two cases. Such a document now reaches the model but isn't shown unless cited.
     - An LLM rewrite of the question was more accurate but added ~13s per follow-up.
   - The mobile app sends only completed exchanges (a failed answer and its question are left out) and keeps the last 10 messages. "Yeni sohbet" clears the conversation.
-  - The `keywords` field on knowledge-base docs is left over from earlier keyword retrieval and is unused now.
 - **Orchestration demos** (not wired into the server):
   - `ComplaintPipeline` chains summarize → urgency.
   - `RequestRouter` classifies a message as complaint or question, then routes it.
