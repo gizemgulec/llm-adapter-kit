@@ -14,7 +14,7 @@ Root (backend). There's no build step; everything runs through `tsx`. There's no
 
 ```bash
 npx tsx server/index.ts   # backend proxy on :3000, or $PORT (POST /ask, POST /ask/stream, GET /health)
-npx tsx src/main.ts       # CLI demo: runs three sample questions through RagPipeline
+npx tsx src/main.ts       # CLI demo: runs four sample questions through RagPipeline
 npm run typecheck         # tsc --noEmit (mobile/ is excluded; strict, noUncheckedIndexedAccess, exactOptionalPropertyTypes)
 npm test                  # all unit tests (node:test via tsx)
 npx tsx --test test/retry.test.ts                                     # one test file
@@ -37,7 +37,7 @@ npx expo install <package>   # use this, not npm install, for SDK-compatible ver
 npx tsc --noEmit
 ```
 
-`mobile/App.tsx` hardcodes `BACKEND_URL` to a LAN IP (`http://<ip>:3000/ask/stream`). A physical device can't reach `localhost`, so update it to the dev machine's IP.
+The backend address comes from `EXPO_PUBLIC_BACKEND_URL` in `mobile/.env.local` (gitignored; copy `mobile/.env.example`). It is the base URL (`http://<ip>:3000`), without a path. A physical device can't reach `localhost`, so use the dev machine's LAN IP, and update it when the IP changes. `EXPO_PUBLIC_` values are embedded in the app in plain text, so never put a secret there.
 
 ## Architecture
 
@@ -47,8 +47,10 @@ Everything in `src/domain/llm/` depends only on the provider interfaces in `type
 
 - **Adapters** (`adapters/`): `GeminiAdapter` maps the common message format to Gemini (`assistant` → `model`, `system` → `systemInstruction`). `MockAdapter` echoes the input and needs no API key.
 - **Composition around providers**:
-  - `ProviderFactory` creates a provider by name (`"gemini"`/`"mock"`).
-  - `ModelStrategy` selects a Gemini model by task (`"cheap"` vs `"reasoning"`).
+  - `ProviderFactory` creates a provider by name (`"gemini"`/`"mock"`). Nothing uses it yet.
+  - `ModelStrategy` holds the Gemini model for each task type: `"cheap"` (`gemini-3.5-flash-lite`) and `"reasoning"` (`gemini-3.6-flash`).
+  - `TaskRouter` is itself an `LLMProvider`. It sends each request to the provider for `CompletionInput.task` (`"reasoning"` if unset). `RagPipeline` sets the task: more than one retrieved document → `"reasoning"`, otherwise `"cheap"`.
+    - Measured on 10 questions: flash-lite answered in 1–4s and was right on all 7 that needed at most one document, but failed 2 of the 3 that needed two combined. Re-measure when the models or docs change.
   - `FallbackProvider` is itself an `LLMProvider`. It tries each wrapped provider in order, wrapping each call in `withRetry`.
   - `withRetry` (`retry.ts`) uses exponential backoff and retries only transient errors: 408, 429, 5xx, and network errors with no `status`. Other HTTP errors (e.g. 400 invalid key) fail immediately and move on to the next provider.
   - When every provider fails, `FallbackProvider` throws `AllProvidersFailedError`. The server maps it to a 503 with a user-facing "try again later" message (an `error` event on `/ask/stream`). Any other error is a 500.
@@ -58,7 +60,7 @@ Everything in `src/domain/llm/` depends only on the provider interfaces in `type
     - `Retriever` limits each embedding call to `EMBEDDING_TIMEOUT_MS` (10s).
     - Timeouts are not retried: a hung request rarely recovers right away, and each retry adds the full limit. `FallbackProvider` still tries the next provider.
     - Both limits are constructor options (`{ timeoutMs }`), which tests use to set limits of a few milliseconds.
-  - The server's chain is `FallbackProvider([Gemini])`. Don't add `MockAdapter` to it: as a fallback, its placeholder text (which echoes the whole RAG prompt) would reach users as if it were a real answer. A second real provider goes in this list.
+  - The server wires a `TaskRouter` over two `FallbackProvider` chains: `[cheap, reasoning]` and `[reasoning, cheap]`. Don't add `MockAdapter` to them: as a fallback, its placeholder text (which echoes the whole RAG prompt) would reach users as if it were a real answer. A second real provider goes in these lists.
 - **Streaming**: every provider implements `stream(input): AsyncIterable<string>` (text only, no tool calls).
   - `FallbackProvider.stream` retries and falls back only until the first chunk arrives; a mid-stream error goes to the caller, since switching providers would duplicate text. If the caller stops early, it closes the inner provider stream, so generation stops when the client disconnects.
   - `RagPipeline.askStream` runs retrieval first, then returns `{ sources, answer }` with `answer` as the stream.
@@ -76,6 +78,7 @@ Everything in `src/domain/llm/` depends only on the provider interfaces in `type
   - **Only cited sources are shown.** `citedSources(answer, docs)` in `RagPipeline.ts` keeps the retrieved docs whose id appears in the answer as a whole token (`[kasko-cam]`, `[Kaynak: kasko-cam]`, `[a, b]`).
     - `ask()` applies it. `askStream()` returns all retrieved docs, and the server applies it once the stream ends.
     - An answer that cites nothing ("Bu konuda bilgim yok") shows no sources. Showing none is better than showing a wrong one.
+    - The mobile app hides the citation tags when it renders an answer (`displayAnswer` in `mobile/answerText.ts`). The message keeps the original text, so history still carries the citations. It recognizes only ids that contain a hyphen, so give new docs hyphenated ASCII ids.
     - In testing, the model cited its document in every answer where a document was retrieved.
 - **Conversation history** (stateless server):
   - The client keeps the conversation and sends it with every question: `{ question, history?: [{ role: "user" | "assistant", content }] }`, oldest first, on both `/ask` and `/ask/stream`.
