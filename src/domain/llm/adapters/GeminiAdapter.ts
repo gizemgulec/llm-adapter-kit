@@ -10,13 +10,14 @@ import type {
 
 // An adapter that maps Gemini to our common LLMProvider interface.
 export class GeminiAdapter implements LLMProvider {
-  readonly name = "gemini";
+  readonly name: string;
   private readonly client: GoogleGenAI;
   private readonly model: string;
 
   constructor(apiKey: string, model = "gemini-3.6-flash") {
     this.client = new GoogleGenAI({ apiKey });
     this.model = model;
+    this.name = model; // the model name, so logs show which Gemini model answered
   }
 
   async complete(input: CompletionInput): Promise<CompletionResult> {

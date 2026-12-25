@@ -26,6 +26,9 @@ export type Message =
 // A finished turn of an earlier exchange in a conversation (text only, no tool calls).
 export type ChatTurn = { role: "user" | "assistant"; content: string };
 
+// How demanding a request is. TaskRouter uses it to choose the model.
+export type TaskType = "cheap" | "reasoning";
+
 // Input for a completion request
 export interface CompletionInput {
   system?: string;
@@ -33,6 +36,8 @@ export interface CompletionInput {
   tools?: ToolDefinition[];
   maxTokens?: number;
   temperature?: number;
+  // A hint for TaskRouter; adapters ignore it.
+  task?: TaskType;
   // Cancels the request (e.g. on timeout). Adapters should pass it to their HTTP call.
   signal?: AbortSignal;
 }
