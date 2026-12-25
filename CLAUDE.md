@@ -18,7 +18,7 @@ npx tsx src/main.ts       # CLI demo: runs four sample questions through RagPipe
 npm run typecheck         # tsc --noEmit (mobile/ is excluded; strict, noUncheckedIndexedAccess, exactOptionalPropertyTypes)
 npm test                  # all unit tests (node:test via tsx)
 npm run ingest            # re-embeds changed texts in knowledge/ into knowledge/index.json (needs GEMINI_API_KEY)
-npm run eval              # asks the real pipeline the questions in eval/cases.ts (needs GEMINI_API_KEY, uses quota, ~2.5 min)
+npm run eval              # asks the real pipeline the questions in eval/cases.ts (needs GEMINI_API_KEY, uses quota, ~3 min)
 npm run eval -- takip -v  # only cases whose id contains "takip"; -v shows answers and logs
 npx tsx --test test/retry.test.ts                                     # one test file
 npx tsx --test --test-name-pattern="closes the provider" test/*.test.ts # tests whose name matches
@@ -99,9 +99,10 @@ Everything in `src/domain/llm/` depends only on the provider interfaces in `type
   - The client keeps the conversation and sends it with every question: `{ question, history?: [{ role: "user" | "assistant", content }] }`, oldest first, on both `/ask` and `/ask/stream`.
   - The server validates it in `server/app.ts`: 400 on a malformed item or on content over `MAX_HISTORY_MESSAGE_LENGTH`. It drops empty turns, keeps the last `MAX_HISTORY_MESSAGES` (10), and starts on a user turn.
   - `RagPipeline.ask/askStream(question, history)` puts `history` before the current prompt. Only the current question's prompt carries documents.
-  - Retrieval for follow-ups (`findDocuments`): search with the question alone. If nothing is found, search with each of the last 3 user questions prepended (in parallel), and use the newest one that finds documents.
-    - It looks further back than one question because of cases like kasko → evcil hayvan (no docs) → "Ya alkollüysem?", where the topic is two questions back.
-    - Always prepending the previous question pulled the previous topic's document into unrelated questions; no threshold separated the two cases. Such a document now reaches the model but isn't shown unless cited.
+  - Retrieval for follow-ups (`findDocuments`): search with the question alone and, in parallel, together with the last 2 questions. The question's own documents (up to 8) are kept, and up to 3 from the second search are added.
+    - The question alone isn't enough even when it finds documents: "Peki trafik sigortası?" after a question about alcohol finds 8 general articles, while the one about alcohol ranks 30th.
+    - Only searching with the previous question pushed the previous topic's documents into unrelated questions; no threshold separated the two cases. Added documents reach the model but aren't shown unless cited.
+    - If the question alone finds nothing, search with each of the last 3 questions prepended and use the newest one that finds documents. It looks further back because of cases like kasko → evcil hayvan (no docs) → "Ya alkollüysem?", where the topic is two questions back.
     - An LLM rewrite of the question was more accurate but added ~13s per follow-up.
   - The mobile app sends only completed exchanges (a failed answer and its question are left out) and keeps the last 10 messages. "Yeni sohbet" clears the conversation.
 - **Access limits** (`createApp(rag, { allowedOrigins, maxQuestionsPerMinute })` in `server/app.ts`):

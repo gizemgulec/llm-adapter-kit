@@ -5,8 +5,13 @@ import type { Retriever, RetrievedDocument } from "./Retriever.js";
 // Shown when the documents don't answer the question.
 export const DONT_KNOW_ANSWER = "Bu konuda bilgim yok.";
 
-// How many earlier questions a follow-up is searched together with (see findDocuments).
+// How far back to look for the topic of a follow-up that finds nothing on its own (see findDocuments).
 const MAX_CONTEXT_QUESTIONS = 3;
+// A follow-up that does find documents is also searched together with this many earlier questions. Two,
+// not one: after "Alkollü kaza?" → "Peki trafik sigortası?", "Parayı benden geri ister mi?" needs both.
+const JOINED_QUESTIONS = 2;
+// How many documents of that second search are added. In testing, the right one was among the first 2.
+const CONTEXT_DOCUMENTS = 3;
 
 // The documents the answer actually cites. The prompt asks the model to cite each claim as
 // [id]. Retrieval can return a document that turns out to be irrelevant (e.g. the previous
@@ -97,30 +102,38 @@ export class RagPipeline {
     return { answer: onlyGrounded(this.provider.stream(input), sources), sources };
   }
 
-  // Follow-up questions like "Nereden yapabilirim?" don't name their topic, so on their own they
-  // find no document. In that case, search again with an earlier question for context: the most
-  // recent one that finds documents, among the last MAX_CONTEXT_QUESTIONS. Not just the last one:
-  // after "Kasko cam?" → "Evcil hayvan?" (no documents), "Muafiyet var mı?" is about the cam
-  // question, two turns back.
-  // This runs only when the question alone finds nothing: always adding the previous question
-  // pulled the previous topic's document into unrelated questions. A document pulled in by
-  // mistake isn't shown, because only cited sources are (see citedSources). Rewriting the
-  // question with an LLM call was more accurate, but added ~13s per follow-up in testing.
+  // Follow-up questions often leave out their topic, so they are searched twice: alone, and together
+  // with the last questions. After "Alkollü kaza yaparsam kasko öder mi?", "Peki trafik sigortası?"
+  // finds 8 general articles on its own; the one about alcohol ranks 30th alone and 2nd with context.
+  // The second search only adds documents and never replaces the question's own: with context alone,
+  // the previous topic's documents pushed out those of a question about something new. An unrelated
+  // document isn't shown, because only cited sources are (see citedSources). Rewriting the question
+  // with an LLM call was more accurate, but added ~13s per follow-up in testing.
   private async findDocuments(question: string, history: ChatTurn[]): Promise<RetrievedDocument[]> {
-    const docs = await this.retriever.retrieve(question);
-    if (docs.length > 0) return docs;
-
     const earlierQuestions = history
       .filter((turn) => turn.role === "user")
       .map((turn) => turn.content)
-      .slice(-MAX_CONTEXT_QUESTIONS)
-      .reverse(); // newest first
-    if (earlierQuestions.length === 0) return [];
+      .slice(-MAX_CONTEXT_QUESTIONS);
+    if (earlierQuestions.length === 0) return this.retriever.retrieve(question);
 
+    const [own, withContext] = await Promise.all([
+      this.retriever.retrieve(question),
+      this.retriever.retrieve([...earlierQuestions.slice(-JOINED_QUESTIONS), question].join("\n")),
+    ]);
+    if (own.length > 0) {
+      const ownIds = new Set(own.map((doc) => doc.id));
+      const added = withContext.slice(0, CONTEXT_DOCUMENTS).filter((doc) => !ownIds.has(doc.id));
+      if (added.length > 0) console.log(`[Takip sorusu]: konuşmadan ${added.length} belge eklendi`);
+      return [...own, ...added];
+    }
+
+    // The question alone finds nothing (e.g. "Nereden yapabilirim?"): use the most recent earlier
+    // question that finds documents. Not just the last one: after "Kasko cam?" → "Evcil hayvan?"
+    // (no documents), "Muafiyet var mı?" is about the cam question, two turns back.
     console.log("[Takip sorusu]: önceki sorularla birlikte aranıyor");
-    // Searched in parallel; the newest question that finds documents wins.
+    if (earlierQuestions.length === 1) return withContext; // the same search
     const results = await Promise.all(
-      earlierQuestions.map((earlier) => this.retriever.retrieve(`${earlier}\n${question}`))
+      earlierQuestions.reverse().map((earlier) => this.retriever.retrieve(`${earlier}\n${question}`))
     );
     return results.find((found) => found.length > 0) ?? [];
   }
@@ -154,6 +167,7 @@ export class RagPipeline {
           "Bilgiler sigorta genel şartlarından alınmıştır. Kasko ile trafik sigortasının kuralları " +
           "farklıdır: birinin kuralını diğeri için kullanma. Yalnızca sorulan sigortayı anlat; soru " +
           "hangisi olduğunu söylemiyorsa konuşmada geçeni esas al. " +
+          "Soru önceki konuşmanın devamıysa, orada konuşulan duruma göre cevap ver. " +
           "Önce soruya doğrudan cevap ver, sonra kısaca açıkla. Kısa ve sade yaz.",
         // Earlier turns let the model understand the follow-up. Only the current question carries
         // documents; earlier answers already contain what was taken from theirs.
