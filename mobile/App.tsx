@@ -13,6 +13,7 @@ import {
   KeyboardAvoidingView,
   Platform,
 } from "react-native";
+import { displayAnswer } from "./answerText";
 
 // The backend's address, set in mobile/.env.local (see .env.example). Expo inlines it at build time,
 // which only works when it is written exactly as process.env.EXPO_PUBLIC_...
@@ -225,18 +226,22 @@ export default function App() {
             </View>
           )}
 
-          {messages.map((message) =>
-            message.role === "user" ? (
-              <View key={message.id} style={styles.userBubble}>
-                <Text style={styles.userText}>{message.content}</Text>
-              </View>
-            ) : (
+          {messages.map((message) => {
+            if (message.role === "user") {
+              return (
+                <View key={message.id} style={styles.userBubble}>
+                  <Text style={styles.userText}>{message.content}</Text>
+                </View>
+              );
+            }
+            const answer = displayAnswer(message.content, message.status === "streaming");
+            return (
               <View key={message.id} style={[styles.answerBox, message.status === "error" && styles.answerError]}>
-                {message.status === "streaming" && message.content === "" ? (
+                {message.status === "streaming" && answer === "" ? (
                   <ActivityIndicator style={styles.spinner} />
                 ) : (
                   <Text style={[styles.answerText, message.status === "error" && styles.errorText]}>
-                    {message.content}
+                    {answer}
                   </Text>
                 )}
                 {message.status === "done" && (message.sources?.length ?? 0) > 0 && (
@@ -251,8 +256,8 @@ export default function App() {
                   </View>
                 )}
               </View>
-            )
-          )}
+            );
+          })}
         </ScrollView>
 
         <View style={styles.inputBar}>
