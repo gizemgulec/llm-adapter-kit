@@ -17,6 +17,8 @@ npx tsx server/index.ts   # backend proxy on :3000, or $PORT (POST /ask, POST /a
 npx tsx src/main.ts       # CLI demo: runs four sample questions through RagPipeline
 npm run typecheck         # tsc --noEmit (mobile/ is excluded; strict, noUncheckedIndexedAccess, exactOptionalPropertyTypes)
 npm test                  # all unit tests (node:test via tsx)
+npm run eval              # asks the real pipeline the questions in eval/cases.ts (needs GEMINI_API_KEY, uses quota)
+npm run eval -- takip -v  # only cases whose id contains "takip"; -v shows answers and logs
 npx tsx --test test/retry.test.ts                                     # one test file
 npx tsx --test --test-name-pattern="closes the provider" test/*.test.ts # tests whose name matches
 ```
@@ -27,7 +29,13 @@ Tests:
 - Tests live in `test/*.test.ts` and use `node:test` with `node:assert/strict`. There are no extra dependencies.
 - They make no network calls and need no API key. Fakes are in `test/helpers.ts`: `scriptedProvider`, `streamingProvider`, `httpError`, and `silenceLogs`.
 - Node 20 doesn't discover `.ts` test files on its own, so the files are passed explicitly (`test/*.test.ts`, expanded by the shell). A new test file must match that pattern.
-- The routes live in `server/app.ts` (`createApp(rag)`), separate from `server/index.ts` (which wires the real providers and listens), so `test/server.test.ts` can run the real app against a fake pipeline on a random port.
+- The routes live in `server/app.ts` (`createApp(rag)`), separate from `server/rag.ts` (which wires the real providers) and `server/index.ts` (which listens), so `test/server.test.ts` can run the real app against a fake pipeline on a random port.
+
+Evals (`eval/`):
+- `cases.ts` holds questions with the documents to retrieve, the documents to cite, and patterns the answer must (not) match. `check.ts` applies them; there is no LLM judge. Add a case whenever a wrong answer is found.
+- Run them after changing a model, the prompt, the relevance threshold, the routing rule or the documents. They run the wiring in `server/rag.ts`, the same as the server.
+- `error` means no answer arrived (e.g. quota), not a wrong answer. The exit code is 0 only when every case passes.
+- The free tier allows 20 `gemini-3.6-flash` requests per day; a full run needs at least 3. Once that runs out, two-document questions fall back to flash-lite.
 
 Mobile (run from `mobile/`):
 
@@ -41,7 +49,7 @@ The backend address comes from `EXPO_PUBLIC_BACKEND_URL` in `mobile/.env.local` 
 
 ## Architecture
 
-Everything in `src/domain/llm/` depends only on the provider interfaces in `types.ts`: `LLMProvider` (`complete(CompletionInput) → CompletionResult`) and `EmbeddingProvider` (`embed(text) → number[]`). Higher layers never import a concrete provider; concrete adapters are wired together only in `server/index.ts` and `src/main.ts`. Route handlers and validation live in `server/app.ts`.
+Everything in `src/domain/llm/` depends only on the provider interfaces in `types.ts`: `LLMProvider` (`complete(CompletionInput) → CompletionResult`) and `EmbeddingProvider` (`embed(text) → number[]`). Higher layers never import a concrete provider; concrete adapters are wired together only in `server/rag.ts` and `src/main.ts`. Route handlers and validation live in `server/app.ts`.
 
 `types.ts` also defines provider-neutral tool calling: `CompletionInput.tools` (`ToolDefinition` with a JSON Schema `parameters`), `CompletionResult.toolCalls`, and a `Message` union with `user`, `assistant` (optionally carrying `toolCalls`) and `tool` (a tool result) roles. Adapters translate these to the provider format. `ToolCall.providerMetadata` is opaque round-trip data (Gemini's `thoughtSignature`); keep it on the assistant message, or Gemini rejects the next request.
 
