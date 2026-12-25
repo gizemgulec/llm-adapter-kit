@@ -6,6 +6,7 @@
   "scripts": {
     "test": "tsx --test test/*.test.ts",
     "eval": "tsx eval/run.ts",
+    "ingest": "tsx scripts/ingest.ts",
     "typecheck": "tsc --noEmit"
   },
   "keywords": [],

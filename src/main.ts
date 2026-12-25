@@ -3,7 +3,8 @@ import "dotenv/config";
 import { ModelStrategy } from "./domain/llm/ModelStrategy.js";
 import { TaskRouter } from "./domain/llm/TaskRouter.js";
 import { RagPipeline } from "./domain/llm/RagPipeline.js";
-import { Retriever } from "./domain/llm/knowledgeBase.js";
+import { Retriever } from "./domain/llm/Retriever.js";
+import { loadKnowledge } from "./domain/llm/knowledgeBase.js";
 import { GeminiEmbeddingAdapter } from "./domain/llm/adapters/GeminiEmbeddingAdapter.js";
 
 async function run() {
@@ -15,13 +16,14 @@ async function run() {
     cheap: strategy.select("cheap"),
     reasoning: strategy.select("reasoning"),
   });
-  const rag = new RagPipeline(provider, new Retriever(new GeminiEmbeddingAdapter(apiKey)));
+  const embedder = new GeminiEmbeddingAdapter(apiKey);
+  const rag = new RagPipeline(provider, new Retriever(embedder, loadKnowledge(embedder.name)));
 
   const questions = [
-    "Kasko poliçesinde cam kırılması karşılanıyor mu?",              // 1 document
-    "Kasko hasar başvurusunu kaç gün içinde ve nasıl yapmalıyım?",   // 1 document (claim deadline)
-    "Camım kırıldı, muafiyet öder miyim ve başvuruyu kaç gün içinde yapmalıyım?", // 2 documents (reasoning model)
-    "Evcil hayvan sigortası yapıyor musunuz?",                       // 0 documents
+    "Kasko hasarını kaç gün içinde bildirmeliyim?",
+    "Değer kaybı trafik sigortasından alınır mı?",
+    "Kaza bildirimi süresi kasko ile trafik sigortasında aynı mı?", // needs both texts
+    "Evcil hayvan sigortası yapıyor musunuz?", // not in the texts
   ];
 
   for (const q of questions) {

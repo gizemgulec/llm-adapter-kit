@@ -1,24 +1,30 @@
 // src/domain/llm/adapters/GeminiEmbeddingAdapter.ts
 import { GoogleGenAI } from "@google/genai";
-import type { EmbeddingProvider } from "../types.js";
+import type { EmbeddingProvider, EmbeddingPurpose } from "../types.js";
+
+const TASK_TYPES: Record<EmbeddingPurpose, string> = {
+  question: "RETRIEVAL_QUERY",
+  document: "RETRIEVAL_DOCUMENT",
+};
 
 // An adapter that maps Gemini embeddings to our common EmbeddingProvider interface.
 export class GeminiEmbeddingAdapter implements EmbeddingProvider {
-  readonly name = "gemini-embedding";
+  readonly name: string;
   private readonly client: GoogleGenAI;
 
   constructor(
     apiKey: string,
     private readonly model = "gemini-embedding-001"
   ) {
+    this.name = model; // identifies the vectors: they aren't comparable between models
     this.client = new GoogleGenAI({ apiKey });
   }
 
-  async embed(text: string, signal?: AbortSignal): Promise<number[]> {
+  async embed(text: string, purpose: EmbeddingPurpose, signal?: AbortSignal): Promise<number[]> {
     const result = await this.client.models.embedContent({
       model: this.model,
       contents: text,
-      ...(signal ? { config: { abortSignal: signal } } : {}),
+      config: { taskType: TASK_TYPES[purpose], ...(signal ? { abortSignal: signal } : {}) },
     });
 
     // An empty vector would silently score 0 against every document ("no documents found"),

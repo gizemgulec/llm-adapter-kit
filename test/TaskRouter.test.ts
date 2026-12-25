@@ -2,7 +2,7 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { TaskRouter } from "../src/domain/llm/TaskRouter.js";
 import { RagPipeline } from "../src/domain/llm/RagPipeline.js";
-import type { Retriever, RetrievedDocument } from "../src/domain/llm/knowledgeBase.js";
+import type { Retriever, RetrievedDocument } from "../src/domain/llm/Retriever.js";
 import { collect, scriptedProvider, silenceLogs } from "./helpers.js";
 
 silenceLogs();
@@ -33,7 +33,7 @@ describe("TaskRouter", () => {
 });
 
 describe("RagPipeline model choice", () => {
-  const doc = (id: string): RetrievedDocument => ({ id, content: "x", score: 0.8 });
+  const doc = (id: string): RetrievedDocument => ({ id, title: id, content: "x", score: 0.8 });
 
   for (const [count, expected] of [[0, "cheap"], [1, "cheap"], [2, "reasoning"]] as const) {
     it(`uses the ${expected} model when ${count} documents are found`, async () => {

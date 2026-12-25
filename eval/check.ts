@@ -9,20 +9,25 @@ export interface EvalAnswer {
 
 // Returns the problems found; an empty list means the case passed.
 export function checkAnswer(expected: EvalCase, actual: EvalAnswer): string[] {
+  const { sources, product } = expected;
+  const { answer, retrieved, cited } = actual;
   const problems: string[] = [];
 
-  const notFound = expected.retrieves.filter((id) => !actual.retrieved.includes(id));
-  if (notFound.length > 0) {
-    problems.push(`belge bulunamadı: ${notFound.join(", ")}`);
+  if (sources.length === 0) {
+    if (cited.length > 0) problems.push(`kaynak göstermemeliydi: ${cited.join(", ")}`);
+  } else if (!retrieved.some((id) => sources.includes(id))) {
+    problems.push(`belge bulunamadı: beklenen ${sources.join(" / ")}, bulunan ${retrieved.join(", ") || "yok"}`);
+  } else if (!cited.some((id) => sources.includes(id))) {
+    problems.push(`kaynak: beklenen ${sources.join(" / ")}, gösterilen ${cited.join(", ") || "yok"}`);
   }
-  if ([...expected.cites].sort().join() !== [...actual.cited].sort().join()) {
-    problems.push(`kaynak: beklenen [${expected.cites.join(", ")}], gelen [${actual.cited.join(", ")}]`);
-  }
+  const otherProduct = product ? cited.filter((id) => !id.startsWith(`${product}-`)) : [];
+  if (otherProduct.length > 0) problems.push(`başka sigortanın kaynağı: ${otherProduct.join(", ")}`);
+
   for (const pattern of expected.matches) {
-    if (!pattern.test(actual.answer)) problems.push(`cevapta yok: ${pattern}`);
+    if (!pattern.test(answer)) problems.push(`cevapta yok: ${pattern}`);
   }
   for (const pattern of expected.rejects ?? []) {
-    if (pattern.test(actual.answer)) problems.push(`cevapta olmamalı: ${pattern}`);
+    if (pattern.test(answer)) problems.push(`cevapta olmamalı: ${pattern}`);
   }
   return problems;
 }

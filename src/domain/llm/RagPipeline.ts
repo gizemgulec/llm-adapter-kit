@@ -1,6 +1,6 @@
 // src/domain/llm/RagPipeline.ts
 import type { ChatTurn, CompletionInput, LLMProvider } from "./types.js";
-import type { Retriever, RetrievedDocument } from "./knowledgeBase.js";
+import type { Retriever, RetrievedDocument } from "./Retriever.js";
 
 // How many earlier questions a follow-up is searched together with (see findDocuments).
 const MAX_CONTEXT_QUESTIONS = 3;
@@ -90,7 +90,7 @@ export class RagPipeline {
     let prompt: string;
     if (docs.length > 0) {
       // Number multiple documents and combine them into a single text
-      const context = docs.map((doc) => `[Kaynak: ${doc.id}] ${doc.content}`).join("\n\n");
+      const context = docs.map((doc) => `[Kaynak: ${doc.id}] ${doc.title}\n${doc.content}`).join("\n\n");
       prompt =
         `Aşağıdaki bilgilere dayanarak soruyu yanıtla. ` +
         `İddialarını ilgili kaynak kimliğiyle [kaynak-id] biçiminde belirt. ` +
