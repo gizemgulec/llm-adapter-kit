@@ -2,7 +2,7 @@
 
 Hey! 👋 This is a little project I built to really *understand* how to work with LLMs in a clean, provider-agnostic way — not just call an API and hope for the best.
 
-The idea: build an AI layer that doesn't lock you into a single provider, keeps costs sane, and doesn't make things up. Then wire it all the way up to a real mobile app.
+The idea: build an AI layer that doesn't lock you into a single provider and doesn't make things up. Then wire it all the way up to a real mobile app.
 
 ## Demo
 
@@ -10,13 +10,13 @@ The idea: build an AI layer that doesn't lock you into a single provider, keeps 
 
 ## What it does
 
-You ask an insurance question on your phone → the app hits a backend → the backend finds the relevant policy document, picks the right model for the job, and answers based on that document. If it doesn't know, it says so instead of hallucinating.
+You ask an insurance question on your phone → the app hits a backend → the backend finds the relevant policy documents, picks a model that fits the question, and answers based on those documents. If it doesn't know, it says so instead of hallucinating.
 
 ## The architecture (and why)
 
 - **Adapter pattern** — every LLM provider (Gemini, a mock for testing) is wrapped behind one shared `LLMProvider` interface. The rest of the app never knows *which* provider it's talking to. Swap providers → write one adapter, change nothing else.
-- **Factory** — one place decides how each adapter gets built. The app just asks for `"gemini"`, the factory hands back a ready provider.
-- **Strategy** — picks the model based on the task. Simple questions go to a cheap/fast model, harder ones to a stronger model. Cost-aware by design.
+- **Strategy** — the backend picks the Gemini model by how demanding the question is. If the answer needs at most one document, a fast, cheap model handles it; if it has to combine several, a stronger one does. The number of documents found decides, so choosing costs no extra LLM call.
+- **Factory** — `ProviderFactory` builds a provider by name (`"gemini"`, `"mock"`). A small building block the backend doesn't use yet.
 - **Orchestration** — chaining (multi-step pipelines), routing (classify a request, send it down the right path), and a multi-turn **agent loop** that uses the provider's native function calling to decide which tools to call. Tools are declared once in a provider-neutral format; the Gemini adapter translates them.
 - **RAG** — embedding-based semantic search (Gemini embeddings + cosine similarity) finds the relevant documents *before* answering, so the model responds from real content and hallucinates far less. It matches by meaning, not keywords: "ön camım çatladı" still finds the windshield document. Answers cite their source documents. No matching doc? It says "I don't know."
 - **Resilience** — retries transient errors (rate limits, 5xx, network) with exponential backoff, and fails fast on permanent ones like an invalid key. If a provider keeps failing, it falls back to the next one. If every provider is down, the app gets an honest "try again later", never a made-up answer. Every call has a time limit (30s for the model, 10s for embeddings), and a request that hangs is cancelled instead of keeping the user waiting.
@@ -37,6 +37,7 @@ npx tsx server/index.ts
 
 # 2. Mobile app
 cd mobile
+cp .env.example .env.local   # then set your computer's local IP in it
 npx expo start
 
 # Tests (no API key or network needed)
@@ -45,9 +46,10 @@ npm test
 
 ## Current limitations
 
-- Only one real provider (Gemini) so far, so the fallback chain has nothing to fall back to yet. The Mock is used for testing only.
+- Only one real provider (Gemini) so far. The fallback switches between two Gemini models, so it doesn't help if Gemini itself is down. The Mock is used for testing only.
 - The knowledge base is a small in-memory set of documents, not a vector database.
 - The backend exposes the RAG flow; chaining, routing and the agent are runnable examples that aren't served by the API yet.
+- The model choice looks only at how many documents were found, so a tricky question about a single document still goes to the cheap model.
 - Single backend instance.
 - Sources are the documents the answer cites, so an answer that forgets to cite shows no sources.
 

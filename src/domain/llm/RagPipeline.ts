@@ -109,6 +109,10 @@ export class RagPipeline {
         // Earlier turns let the model understand the follow-up. Only the current question carries
         // documents; earlier answers already contain what was taken from theirs.
         messages: [...history, { role: "user", content: prompt }],
+        // Combining several documents takes a more capable model; the cheap one often answered
+        // "Bu konuda bilgim yok" there. The document count is already known, so choosing the
+        // model costs no extra LLM call.
+        task: docs.length > 1 ? "reasoning" : "cheap",
       },
       sources: docs,
     };

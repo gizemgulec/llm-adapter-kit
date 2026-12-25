@@ -13,9 +13,11 @@ import {
   KeyboardAvoidingView,
   Platform,
 } from "react-native";
+import { displayAnswer } from "./answerText";
 
-// NOTE: Set the backend URL to your own IP. Do NOT use localhost; use your computer's local IP.
-const BACKEND_URL = "http://192.168.111.4:3000/ask/stream";
+// The backend's address, set in mobile/.env.local (see .env.example). Expo inlines it at build time,
+// which only works when it is written exactly as process.env.EXPO_PUBLIC_...
+const BACKEND_URL = process.env.EXPO_PUBLIC_BACKEND_URL?.replace(/\/+$/, "");
 // Keep in sync with server/app.ts.
 const MAX_QUESTION_LENGTH = 1000;
 const MAX_HISTORY_MESSAGES = 10;
@@ -108,6 +110,11 @@ export default function App() {
       return;
     }
 
+    if (!BACKEND_URL) {
+      setInputError("Sunucu adresi ayarlanmamış. mobile/.env.local dosyasına EXPO_PUBLIC_BACKEND_URL ekleyin.");
+      return;
+    }
+
     const history = historyFrom(messages);
     const assistantId = nextId.current + 1;
     setMessages((previous) => [
@@ -133,7 +140,7 @@ export default function App() {
     restartTimer();
 
     try {
-      const res = await fetch(BACKEND_URL, {
+      const res = await fetch(`${BACKEND_URL}/ask/stream`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ question: normalizedQuestion, history }),
@@ -219,18 +226,22 @@ export default function App() {
             </View>
           )}
 
-          {messages.map((message) =>
-            message.role === "user" ? (
-              <View key={message.id} style={styles.userBubble}>
-                <Text style={styles.userText}>{message.content}</Text>
-              </View>
-            ) : (
+          {messages.map((message) => {
+            if (message.role === "user") {
+              return (
+                <View key={message.id} style={styles.userBubble}>
+                  <Text style={styles.userText}>{message.content}</Text>
+                </View>
+              );
+            }
+            const answer = displayAnswer(message.content, message.status === "streaming");
+            return (
               <View key={message.id} style={[styles.answerBox, message.status === "error" && styles.answerError]}>
-                {message.status === "streaming" && message.content === "" ? (
+                {message.status === "streaming" && answer === "" ? (
                   <ActivityIndicator style={styles.spinner} />
                 ) : (
                   <Text style={[styles.answerText, message.status === "error" && styles.errorText]}>
-                    {message.content}
+                    {answer}
                   </Text>
                 )}
                 {message.status === "done" && (message.sources?.length ?? 0) > 0 && (
@@ -245,8 +256,8 @@ export default function App() {
                   </View>
                 )}
               </View>
-            )
-          )}
+            );
+          })}
         </ScrollView>
 
         <View style={styles.inputBar}>
