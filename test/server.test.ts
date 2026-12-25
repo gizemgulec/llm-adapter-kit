@@ -8,7 +8,9 @@ import {
   MAX_HISTORY_MESSAGE_LENGTH,
   MAX_HISTORY_MESSAGES,
   MAX_QUESTION_LENGTH,
+  RATE_LIMIT_MESSAGE,
   UNAVAILABLE_MESSAGE,
+  type AppOptions,
   type AskService,
 } from "../server/app.js";
 import type { ChatTurn } from "../src/domain/llm/types.js";
@@ -55,7 +57,8 @@ let server: Server;
 let baseUrl: string;
 
 before(async () => {
-  server = createApp(fakeRag).listen(0);
+  // A high limit, so the rate limit doesn't affect the other tests.
+  server = createApp(fakeRag, { maxQuestionsPerMinute: 10_000 }).listen(0);
   await once(server, "listening");
   baseUrl = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
 });
@@ -195,6 +198,94 @@ describe("server", () => {
     it("uses a generic message for other mid-stream errors", async () => {
       const res = await post("/ask/stream", { question: "bug mid-stream" });
       assert.deepEqual((await events(res)).at(-1), { type: "error", error: "Cevap üretilirken hata oluştu." });
+    });
+  });
+});
+
+// Runs a test against its own server, so each one starts with a fresh request count.
+async function withServer(options: AppOptions, test: (url: string) => Promise<void>) {
+  const ownServer = createApp(fakeRag, options).listen(0);
+  await once(ownServer, "listening");
+  try {
+    await test(`http://127.0.0.1:${(ownServer.address() as AddressInfo).port}`);
+  } finally {
+    ownServer.close();
+  }
+}
+
+const askAt = (url: string, headers: Record<string, string> = {}) =>
+  fetch(url, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...headers },
+    body: JSON.stringify({ question: "Soru?" }),
+  });
+
+describe("rate limit", () => {
+  it("counts /ask and /ask/stream together, then returns 429 without calling the pipeline", async () => {
+    await withServer({ maxQuestionsPerMinute: 2 }, async (url) => {
+      assert.equal((await askAt(`${url}/ask`)).status, 200);
+      assert.equal((await askAt(`${url}/ask/stream`)).status, 200);
+
+      const callsBefore = receivedHistories.length;
+      for (const path of ["/ask", "/ask/stream"]) {
+        const res = await askAt(url + path);
+        assert.equal(res.status, 429);
+        assert.deepEqual(await res.json(), { error: RATE_LIMIT_MESSAGE });
+        assert.ok(Number(res.headers.get("retry-after")) > 0);
+      }
+      assert.equal(receivedHistories.length, callsBefore);
+    });
+  });
+
+  it("doesn't limit /health", async () => {
+    await withServer({ maxQuestionsPerMinute: 1 }, async (url) => {
+      await askAt(`${url}/ask`);
+      assert.equal((await askAt(`${url}/ask`)).status, 429);
+      assert.equal((await fetch(`${url}/health`)).status, 200);
+    });
+  });
+
+  // Otherwise a client could get a fresh limit for every request by making up addresses.
+  it("ignores a client's own X-Forwarded-For header", async () => {
+    await withServer({ maxQuestionsPerMinute: 1 }, async (url) => {
+      await askAt(`${url}/ask`, { "X-Forwarded-For": "1.1.1.1" });
+      assert.equal((await askAt(`${url}/ask`, { "X-Forwarded-For": "2.2.2.2" })).status, 429);
+    });
+  });
+});
+
+describe("CORS", () => {
+  const allowed = "https://izinli.example";
+  const allowedOrigin = (res: Response) => res.headers.get("access-control-allow-origin");
+  const preflight = (url: string, origin: string) =>
+    fetch(`${url}/ask`, {
+      method: "OPTIONS",
+      headers: { Origin: origin, "Access-Control-Request-Method": "POST", "Access-Control-Request-Headers": "content-type" },
+    });
+
+  it("allows no web page by default, but still answers clients without an Origin", async () => {
+    await withServer({}, async (url) => {
+      assert.equal(allowedOrigin(await preflight(url, allowed)), null);
+      const res = await askAt(`${url}/ask`);
+      assert.equal(res.status, 200);
+      assert.equal(allowedOrigin(res), null);
+    });
+  });
+
+  it("allows only the listed origins", async () => {
+    await withServer({ allowedOrigins: [allowed] }, async (url) => {
+      assert.equal(allowedOrigin(await preflight(url, allowed)), allowed);
+      assert.equal(allowedOrigin(await preflight(url, "https://baska.example")), null);
+    });
+  });
+
+  it("lets an allowed page read a 429, and doesn't count preflights", async () => {
+    await withServer({ allowedOrigins: [allowed], maxQuestionsPerMinute: 1 }, async (url) => {
+      await preflight(url, allowed);
+      assert.equal((await askAt(`${url}/ask`, { Origin: allowed })).status, 200);
+      const res = await askAt(`${url}/ask`, { Origin: allowed });
+      assert.equal(res.status, 429);
+      assert.equal(allowedOrigin(res), allowed);
     });
   });
 });

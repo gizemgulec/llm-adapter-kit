@@ -3,6 +3,7 @@
 // so the routes can be tested with a fake pipeline.
 import express from "express";
 import cors from "cors";
+import { rateLimit } from "express-rate-limit";
 import { citedSources, type RagPipeline } from "../src/domain/llm/RagPipeline.js";
 import type { ChatTurn } from "../src/domain/llm/types.js";
 import { ProviderUnavailableError } from "../src/domain/llm/errors.js";
@@ -13,6 +14,18 @@ export const MAX_HISTORY_MESSAGES = 10;
 // Answers are longer than questions, so turns get a larger limit than MAX_QUESTION_LENGTH.
 export const MAX_HISTORY_MESSAGE_LENGTH = 4000;
 export const UNAVAILABLE_MESSAGE = "Şu anda cevap veremiyorum. Lütfen biraz sonra tekrar deneyin.";
+
+// Questions one IP address may ask per minute, counted over /ask and /ask/stream together.
+// Every question spends Gemini quota, which all users share.
+export const MAX_QUESTIONS_PER_MINUTE = 10;
+export const RATE_LIMIT_MESSAGE = "Çok fazla soru sordunuz. Lütfen bir dakika bekleyip tekrar deneyin.";
+
+export type AppOptions = {
+  // Web pages allowed to call the server from a browser. None by default: the mobile app isn't a
+  // browser, so CORS doesn't apply to it.
+  allowedOrigins?: string[];
+  maxQuestionsPerMinute?: number;
+};
 
 // The part of RagPipeline the routes use.
 export type AskService = Pick<RagPipeline, "ask" | "askStream">;
@@ -68,11 +81,27 @@ function parseQuestion(question: unknown): { question: string } | { error: strin
   return { question: normalizedQuestion };
 }
 
-export function createApp(rag: AskService) {
+export function createApp(
+  rag: AskService,
+  { allowedOrigins = [], maxQuestionsPerMinute = MAX_QUESTIONS_PER_MINUTE }: AppOptions = {}
+) {
   const app = express();
 
   // --- Middleware ---
-  app.use(cors());          // Allow the mobile app to access this server
+  // CORS comes first, so an allowed web page can also read a 429 response.
+  app.use(cors({ origin: allowedOrigins }));
+  // Covers /ask/stream too. It runs before the body is parsed, so rejected requests cost little.
+  // The counts are kept in memory: they reset on restart and aren't shared between instances.
+  app.use(
+    "/ask",
+    rateLimit({
+      windowMs: 60_000,
+      limit: maxQuestionsPerMinute,
+      standardHeaders: "draft-8",
+      legacyHeaders: false,
+      message: { error: RATE_LIMIT_MESSAGE },
+    })
+  );
   app.use(express.json());  // Automatically parse incoming JSON requests
 
   // --- Health check (is the server running?) ---

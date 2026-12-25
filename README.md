@@ -23,6 +23,7 @@ You ask an insurance question on your phone → the app hits a backend → the b
 - **Backend proxy** — the API key lives on the server, never on the device. The mobile app only ever talks to my own backend.
 - **Streaming** — the answer appears on the phone as it's generated. Every provider can stream, the backend sends the answer chunk by chunk as NDJSON, followed by the sources it cites (`POST /ask/stream`), and the app reads it with `expo/fetch`. Fallback still works for streams, until the first chunk arrives.
 - **Conversation** — follow-up questions work ("Does kasko cover a crash?" → "What if I was drunk?"). The app keeps the chat and sends recent turns with each question, so the backend stays stateless. A follow-up that doesn't name its topic is searched together with the recent questions.
+- **Access limits** — every question spends the same Gemini quota, so each IP address can ask 10 questions per minute; after that the app shows a "wait a minute" message. Browsers may call the backend only from web pages listed in `ALLOWED_ORIGINS` (none by default; the native app doesn't need it).
 - **React Native app** — a real Expo chat app that ties it all together, end to end.
 
 ## Tech
@@ -59,6 +60,7 @@ npm run eval
 - The backend exposes the RAG flow; chaining, routing and the agent are runnable examples that aren't served by the API yet.
 - The model choice follows simple rules, so a tricky but short question still goes to the cheap model.
 - Single backend instance.
+- No user accounts. The rate limit slows abuse down but doesn't stop it: anyone who knows the backend's address can still ask questions.
 
 ## What I learned
 

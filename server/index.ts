@@ -10,8 +10,14 @@ if (!apiKey) {
 }
 const rag = createRag(apiKey);
 
+// Comma-separated, e.g. ALLOWED_ORIGINS=http://localhost:8081,https://example.com
+const allowedOrigins = (process.env.ALLOWED_ORIGINS ?? "")
+  .split(",")
+  .map((origin) => origin.trim())
+  .filter(Boolean);
+
 // --- Start the server ---
 const PORT = Number(process.env.PORT) || 3000;
-createApp(rag).listen(PORT, () => {
+createApp(rag, { allowedOrigins }).listen(PORT, () => {
   console.log(`✅ Backend proxy çalışıyor: http://localhost:${PORT}`);
 });

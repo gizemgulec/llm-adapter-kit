@@ -104,6 +104,12 @@ Everything in `src/domain/llm/` depends only on the provider interfaces in `type
     - Always prepending the previous question pulled the previous topic's document into unrelated questions; no threshold separated the two cases. Such a document now reaches the model but isn't shown unless cited.
     - An LLM rewrite of the question was more accurate but added ~13s per follow-up.
   - The mobile app sends only completed exchanges (a failed answer and its question are left out) and keeps the last 10 messages. "Yeni sohbet" clears the conversation.
+- **Access limits** (`createApp(rag, { allowedOrigins, maxQuestionsPerMinute })` in `server/app.ts`):
+  - Each IP address may ask `MAX_QUESTIONS_PER_MINUTE` (10) questions, over `/ask` and `/ask/stream` together (`express-rate-limit`). Beyond that the server returns 429 with a Turkish message, which the mobile app shows. Rejected and invalid requests count too; `/health` isn't limited.
+  - Counts are in memory: they reset on restart and aren't shared between server instances.
+  - The server doesn't trust `X-Forwarded-For`. Behind a hosting provider's proxy, every user would share one limit, so set Express's `trust proxy` to that provider's proxy count when deploying. Never set it to `true`: clients could then fake their address.
+  - CORS allows no web page unless it is listed in `ALLOWED_ORIGINS` (comma-separated, root `.env`). The native app isn't affected, but running it in a browser (`npx expo start --web`) needs `http://localhost:8081` there.
+  - Neither identifies users: there is no login, so anyone who knows the address can still ask up to the limit.
 - **Orchestration demos** (not wired into the server):
   - `ComplaintPipeline` chains summarize → urgency.
   - `RequestRouter` classifies a message as complaint or question, then routes it.
