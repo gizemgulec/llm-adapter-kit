@@ -5,6 +5,7 @@
   "main": "index.js",
   "scripts": {
     "test": "tsx --test test/*.test.ts",
+    "eval": "tsx eval/run.ts",
     "typecheck": "tsc --noEmit"
   },
   "keywords": [],

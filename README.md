@@ -42,6 +42,9 @@ npx expo start
 
 # Tests (no API key or network needed)
 npm test
+
+# Evals: ask the real pipeline questions with known answers (needs the API key, uses quota)
+npm run eval
 ```
 
 ## Current limitations
