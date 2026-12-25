@@ -25,6 +25,8 @@ const MAX_HISTORY_MESSAGES = 10;
 // 30s for the model) end a request sooner, so this mostly catches an unreachable server.
 // It restarts with every event, so a long answer that keeps streaming isn't cut off.
 const RESPONSE_TIMEOUT_MS = 60_000;
+// Longer source texts are cut to this many lines until the user taps them.
+const COLLAPSED_SOURCE_LINES = 6;
 const TIMEOUT_MESSAGE = "Sunucu zamanında cevap vermedi. Bağlantını kontrol edip tekrar dene.";
 
 type Source = {
@@ -89,6 +91,38 @@ function historyFrom(messages: ChatMessage[]): ChatTurn[] {
   return turns.slice(-MAX_HISTORY_MESSAGES);
 }
 
+// A cited source. Long texts start collapsed; tapping the source shows or hides the rest.
+function SourceItem({ source, onToggle }: { source: Source; onToggle: () => void }) {
+  const [expanded, setExpanded] = useState(false);
+  // Known only after layout, because it depends on the screen width and font size.
+  const [expandable, setExpandable] = useState(false);
+
+  return (
+    <TouchableOpacity
+      style={styles.source}
+      activeOpacity={0.6}
+      disabled={!expandable}
+      onPress={() => {
+        onToggle();
+        setExpanded((previous) => !previous);
+      }}
+      accessibilityRole={expandable ? "button" : undefined}
+      accessibilityState={expandable ? { expanded } : undefined}
+    >
+      <Text style={styles.sourceTitle}>{source.title}</Text>
+      <Text
+        style={styles.sourceText}
+        numberOfLines={expanded ? undefined : COLLAPSED_SOURCE_LINES}
+        // A cut text may report only its visible lines, so a text of exactly this many lines counts too.
+        onTextLayout={(event) => setExpandable(event.nativeEvent.lines.length >= COLLAPSED_SOURCE_LINES)}
+      >
+        {source.content}
+      </Text>
+      {expandable && <Text style={styles.sourceToggle}>{expanded ? "Daha az göster" : "Tamamını göster"}</Text>}
+    </TouchableOpacity>
+  );
+}
+
 export default function App() {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [question, setQuestion] = useState("");
@@ -96,6 +130,8 @@ export default function App() {
   const [inputError, setInputError] = useState("");
   const nextId = useRef(0);
   const scrollRef = useRef<ScrollView>(null);
+  // Off once the user opens or closes a source, so the list doesn't jump away from what they're reading.
+  const followNewest = useRef(true);
 
   const updateMessage = (id: number, update: (message: ChatMessage) => ChatMessage) =>
     setMessages((previous) => previous.map((message) => (message.id === id ? update(message) : message)));
@@ -116,6 +152,7 @@ export default function App() {
       return;
     }
 
+    followNewest.current = true;
     const history = historyFrom(messages);
     const assistantId = nextId.current + 1;
     setMessages((previous) => [
@@ -214,7 +251,9 @@ export default function App() {
           ref={scrollRef}
           contentContainerStyle={styles.messages}
           // Keep the newest message in view while the answer streams in.
-          onContentSizeChange={() => scrollRef.current?.scrollToEnd({ animated: true })}
+          onContentSizeChange={() => {
+            if (followNewest.current) scrollRef.current?.scrollToEnd({ animated: true });
+          }}
           keyboardShouldPersistTaps="handled"
         >
           {messages.length === 0 && (
@@ -249,10 +288,13 @@ export default function App() {
                   <View style={styles.sources}>
                     <Text style={styles.sourcesLabel}>Kaynaklar:</Text>
                     {message.sources?.map((source) => (
-                      <View key={source.id} style={styles.source}>
-                        <Text style={styles.sourceTitle}>{source.title}</Text>
-                        <Text style={styles.sourceText} numberOfLines={6}>{source.content}</Text>
-                      </View>
+                      <SourceItem
+                        key={source.id}
+                        source={source}
+                        onToggle={() => {
+                          followNewest.current = false;
+                        }}
+                      />
                     ))}
                   </View>
                 )}
@@ -336,6 +378,7 @@ const styles = StyleSheet.create({
   source: { borderTopWidth: 1, borderTopColor: "#eee", paddingTop: 8, marginTop: 8 },
   sourceTitle: { fontSize: 13, fontWeight: "600", color: "#666", marginBottom: 4 },
   sourceText: { fontSize: 14, lineHeight: 20, color: "#555" },
+  sourceToggle: { fontSize: 14, fontWeight: "600", color: "#e60028", marginTop: 6 },
   inputBar: {
     borderTopWidth: 1,
     borderTopColor: "#e5e5e5",
