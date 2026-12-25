@@ -142,11 +142,43 @@ describe("RagPipeline", () => {
       assert.deepEqual(result.sources, [doc]);
     });
 
-    it("doesn't add the previous question when the question finds documents on its own", async () => {
-      const { retriever, queries } = topicRetriever();
-      const provider = scriptedProvider("llm", [{ text: "Evet", model: "m" }]);
-      await new RagPipeline(provider, retriever).ask("Arka cam dahil mi?", history);
-      assert.deepEqual(queries, ["Arka cam dahil mi?"]);
+    describe("when the question finds documents on its own", () => {
+      const docs = (...ids: string[]) => ids.map((id) => ({ ...doc, id }));
+      // Returns `own` for the question alone and `withContext` for any search that includes earlier questions.
+      function twoSearches(own: RetrievedDocument[], withContext: RetrievedDocument[]) {
+        const queries: string[] = [];
+        const retriever = {
+          retrieve: async (query: string) => {
+            queries.push(query);
+            return query.includes("\n") ? withContext : own;
+          },
+        } as unknown as Retriever;
+        return { retriever, queries };
+      }
+      const sourceIds = async (retriever: Retriever, turns = history) => {
+        const { sources } = await new RagPipeline(streamingProvider("llm", ["ok"]), retriever).askStream("Peki trafik?", turns);
+        return sources.map((source) => source.id);
+      };
+
+      it("adds the first 3 documents found with the conversation, without duplicates", async () => {
+        const { retriever } = twoSearches(docs("t-1", "t-2"), docs("k-1", "t-2", "k-2", "k-3"));
+        assert.deepEqual(await sourceIds(retriever), ["t-1", "t-2", "k-1", "k-2"]);
+      });
+
+      it("keeps the question's own documents when the conversation finds none", async () => {
+        const { retriever } = twoSearches(docs("t-1"), []);
+        assert.deepEqual(await sourceIds(retriever), ["t-1"]);
+      });
+
+      it("searches with the last 2 questions", async () => {
+        const { retriever, queries } = twoSearches(docs("t-1"), []);
+        const conversation = ["A?", "B?", "C?"].flatMap((content) => [
+          { role: "user" as const, content },
+          { role: "assistant" as const, content: "..." },
+        ]);
+        await sourceIds(retriever, conversation);
+        assert.deepEqual(queries, ["Peki trafik?", "B?\nC?\nPeki trafik?"]);
+      });
     });
 
     it("uses an earlier question when the last one doesn't help (cam → evcil hayvan → muafiyet)", async () => {
@@ -190,7 +222,8 @@ describe("RagPipeline", () => {
       ]);
       await new RagPipeline(provider, retriever).ask("Muafiyet?", conversation);
       // "Cam?" is 4 questions back, so it's not used
-      assert.deepEqual(queries.slice(1).sort(), ["A?\nMuafiyet?", "B?\nMuafiyet?", "C?\nMuafiyet?"]);
+      assert.deepEqual(queries.slice(2).sort(), ["A?\nMuafiyet?", "B?\nMuafiyet?", "C?\nMuafiyet?"]);
+      assert.ok(!queries.some((query) => query.includes("Cam?")));
     });
 
     it("searches only once when there is no history", async () => {
