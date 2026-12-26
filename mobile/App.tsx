@@ -9,11 +9,12 @@ import {
   ScrollView,
   ActivityIndicator,
   StyleSheet,
-  SafeAreaView,
   KeyboardAvoidingView,
   Platform,
 } from "react-native";
+import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
 import { displayAnswer } from "./answerText";
+import { groupSources, type Source } from "./groupSources";
 
 // The backend's address, set in mobile/.env.local (see .env.example). Expo inlines it at build time,
 // which only works when it is written exactly as process.env.EXPO_PUBLIC_...
@@ -28,13 +29,6 @@ const RESPONSE_TIMEOUT_MS = 60_000;
 // Longer source texts are cut to this many lines until the user taps them.
 const COLLAPSED_SOURCE_LINES = 6;
 const TIMEOUT_MESSAGE = "Sunucu zamanında cevap vermedi. Bağlantını kontrol edip tekrar dene.";
-
-type Source = {
-  id: string;
-  title: string;
-  content: string;
-  score: number;
-};
 
 type ChatMessage = {
   id: number;
@@ -91,15 +85,15 @@ function historyFrom(messages: ChatMessage[]): ChatTurn[] {
   return turns.slice(-MAX_HISTORY_MESSAGES);
 }
 
-// A cited source. Long texts start collapsed; tapping the source shows or hides the rest.
-function SourceItem({ source, onToggle }: { source: Source; onToggle: () => void }) {
+// The text of a cited source. Long texts start collapsed; tapping one shows or hides the rest.
+function SourceText({ source, onToggle }: { source: Source; onToggle: () => void }) {
   const [expanded, setExpanded] = useState(false);
   // Known only after layout, because it depends on the screen width and font size.
   const [expandable, setExpandable] = useState(false);
 
   return (
     <TouchableOpacity
-      style={styles.source}
+      style={styles.sourcePart}
       activeOpacity={0.6}
       disabled={!expandable}
       onPress={() => {
@@ -109,7 +103,6 @@ function SourceItem({ source, onToggle }: { source: Source; onToggle: () => void
       accessibilityRole={expandable ? "button" : undefined}
       accessibilityState={expandable ? { expanded } : undefined}
     >
-      <Text style={styles.sourceTitle}>{source.title}</Text>
       <Text
         style={styles.sourceText}
         numberOfLines={expanded ? undefined : COLLAPSED_SOURCE_LINES}
@@ -236,99 +229,106 @@ export default function App() {
   };
 
   return (
-    <SafeAreaView style={styles.container}>
-      <KeyboardAvoidingView style={styles.container} behavior={Platform.OS === "ios" ? "padding" : undefined}>
-        <View style={styles.header}>
-          <Text style={styles.title}>Sigorta AI Asistan</Text>
-          {messages.length > 0 && (
-            <TouchableOpacity onPress={newChat} disabled={loading}>
-              <Text style={[styles.newChat, loading && styles.disabledText]}>Yeni sohbet</Text>
-            </TouchableOpacity>
-          )}
-        </View>
+    <SafeAreaProvider>
+      <SafeAreaView style={styles.container}>
+        <KeyboardAvoidingView style={styles.container} behavior={Platform.OS === "ios" ? "padding" : undefined}>
+          <View style={styles.header}>
+            <Text style={styles.title}>Sigorta AI Asistan</Text>
+            {messages.length > 0 && (
+              <TouchableOpacity onPress={newChat} disabled={loading}>
+                <Text style={[styles.newChat, loading && styles.disabledText]}>Yeni sohbet</Text>
+              </TouchableOpacity>
+            )}
+          </View>
 
-        <ScrollView
-          ref={scrollRef}
-          contentContainerStyle={styles.messages}
-          // Keep the newest message in view while the answer streams in.
-          onContentSizeChange={() => {
-            if (followNewest.current) scrollRef.current?.scrollToEnd({ animated: true });
-          }}
-          keyboardShouldPersistTaps="handled"
-        >
-          {messages.length === 0 && (
-            <View style={styles.empty}>
-              <Text style={styles.subtitle}>Poliçen hakkında bir soru sor</Text>
-              <Text style={styles.emptyHint}>
-                Örn: Alkollü kaza yaparsam kasko öder mi? Ardından "Peki trafik sigortası?" gibi takip
-                soruları sorabilirsin.
-              </Text>
-            </View>
-          )}
+          <ScrollView
+            ref={scrollRef}
+            contentContainerStyle={styles.messages}
+            // Keep the newest message in view while the answer streams in.
+            onContentSizeChange={() => {
+              if (followNewest.current) scrollRef.current?.scrollToEnd({ animated: true });
+            }}
+            keyboardShouldPersistTaps="handled"
+          >
+            {messages.length === 0 && (
+              <View style={styles.empty}>
+                <Text style={styles.subtitle}>Poliçen hakkında bir soru sor</Text>
+                <Text style={styles.emptyHint}>
+                  Örn: Alkollü kaza yaparsam kasko öder mi? Ardından "Peki trafik sigortası?" gibi takip
+                  soruları sorabilirsin.
+                </Text>
+              </View>
+            )}
 
-          {messages.map((message) => {
-            if (message.role === "user") {
+            {messages.map((message) => {
+              if (message.role === "user") {
+                return (
+                  <View key={message.id} style={styles.userBubble}>
+                    <Text style={styles.userText}>{message.content}</Text>
+                  </View>
+                );
+              }
+              const answer = displayAnswer(message.content, message.status === "streaming");
               return (
-                <View key={message.id} style={styles.userBubble}>
-                  <Text style={styles.userText}>{message.content}</Text>
+                <View key={message.id} style={[styles.answerBox, message.status === "error" && styles.answerError]}>
+                  {message.status === "streaming" && answer === "" ? (
+                    <ActivityIndicator style={styles.spinner} />
+                  ) : (
+                    <Text style={[styles.answerText, message.status === "error" && styles.errorText]}>
+                      {answer}
+                    </Text>
+                  )}
+                  {message.status === "done" && (message.sources?.length ?? 0) > 0 && (
+                    <View style={styles.sources}>
+                      <Text style={styles.sourcesLabel}>Kaynaklar:</Text>
+                      {groupSources(message.sources ?? []).map((group) => (
+                        <View key={group.title} style={styles.source}>
+                          <Text style={styles.sourceTitle}>{group.title}</Text>
+                          {group.parts.map((source) => (
+                            <SourceText
+                              key={source.id}
+                              source={source}
+                              onToggle={() => {
+                                followNewest.current = false;
+                              }}
+                            />
+                          ))}
+                        </View>
+                      ))}
+                    </View>
+                  )}
                 </View>
               );
-            }
-            const answer = displayAnswer(message.content, message.status === "streaming");
-            return (
-              <View key={message.id} style={[styles.answerBox, message.status === "error" && styles.answerError]}>
-                {message.status === "streaming" && answer === "" ? (
-                  <ActivityIndicator style={styles.spinner} />
-                ) : (
-                  <Text style={[styles.answerText, message.status === "error" && styles.errorText]}>
-                    {answer}
-                  </Text>
-                )}
-                {message.status === "done" && (message.sources?.length ?? 0) > 0 && (
-                  <View style={styles.sources}>
-                    <Text style={styles.sourcesLabel}>Kaynaklar:</Text>
-                    {message.sources?.map((source) => (
-                      <SourceItem
-                        key={source.id}
-                        source={source}
-                        onToggle={() => {
-                          followNewest.current = false;
-                        }}
-                      />
-                    ))}
-                  </View>
-                )}
-              </View>
-            );
-          })}
-        </ScrollView>
+            })}
+          </ScrollView>
 
-        <View style={styles.inputBar}>
-          {inputError !== "" && <Text style={styles.inputError}>{inputError}</Text>}
-          <View style={styles.inputRow}>
-            <TextInput
-              style={styles.input}
-              placeholder={messages.length ? "Bir soru daha sor…" : "Örn: Deprem hasarı kaskoya dahil mi?"}
-              placeholderTextColor="#999"
-              value={question}
-              onChangeText={setQuestion}
-              multiline
-              maxLength={MAX_QUESTION_LENGTH}
-            />
-            <TouchableOpacity
-              style={[styles.button, loading && styles.buttonDisabled]}
-              onPress={ask}
-              disabled={loading}
-            >
-              <Text style={styles.buttonText}>{loading ? "…" : "Sor"}</Text>
-            </TouchableOpacity>
+          <View style={styles.inputBar}>
+            {inputError !== "" && <Text style={styles.inputError}>{inputError}</Text>}
+            <View style={styles.inputRow}>
+              <TextInput
+                style={styles.input}
+                placeholder={messages.length ? "Bir soru daha sor…" : "Örn: Deprem hasarı kaskoya dahil mi?"}
+                placeholderTextColor="#999"
+                value={question}
+                onChangeText={setQuestion}
+                multiline
+                maxLength={MAX_QUESTION_LENGTH}
+              />
+              <TouchableOpacity
+                style={[styles.button, loading && styles.buttonDisabled]}
+                onPress={ask}
+                disabled={loading}
+              >
+                <Text style={styles.buttonText}>{loading ? "…" : "Sor"}</Text>
+              </TouchableOpacity>
+            </View>
+            <Text style={styles.characterCount}>
+              {question.length}/{MAX_QUESTION_LENGTH}
+            </Text>
           </View>
-          <Text style={styles.characterCount}>
-            {question.length}/{MAX_QUESTION_LENGTH}
-          </Text>
-        </View>
-      </KeyboardAvoidingView>
-    </SafeAreaView>
+        </KeyboardAvoidingView>
+      </SafeAreaView>
+    </SafeAreaProvider>
   );
 }
 
@@ -376,7 +376,8 @@ const styles = StyleSheet.create({
   sources: { marginTop: 12 },
   sourcesLabel: { fontWeight: "700", marginBottom: 4, color: "#1a1a2e" },
   source: { borderTopWidth: 1, borderTopColor: "#eee", paddingTop: 8, marginTop: 8 },
-  sourceTitle: { fontSize: 13, fontWeight: "600", color: "#666", marginBottom: 4 },
+  sourceTitle: { fontSize: 13, fontWeight: "600", color: "#666" },
+  sourcePart: { marginTop: 4, marginBottom: 8 },
   sourceText: { fontSize: 14, lineHeight: 20, color: "#555" },
   sourceToggle: { fontSize: 14, fontWeight: "600", color: "#e60028", marginTop: 6 },
   inputBar: {

@@ -94,6 +94,7 @@ Everything in `src/domain/llm/` depends only on the provider interfaces in `type
     - `ask()` applies it. `askStream()` returns all retrieved docs, and the server applies it once the stream ends.
     - An answer that cites nothing ("Bu konuda bilgim yok") shows no sources. Showing none is better than showing a wrong one.
     - The mobile app hides the citation tags when it renders an answer (`displayAnswer` in `mobile/answerText.ts`). The message keeps the original text, so history still carries the citations. It recognizes only ids that contain a hyphen, so give new docs hyphenated ASCII ids.
+    - Parts of the same article share a title, and the app shows them under one heading (`groupSources` in `mobile/groupSources.ts`).
     - In testing, the model cited its document in every answer where a document was retrieved.
 - **Conversation history** (stateless server):
   - The client keeps the conversation and sends it with every question: `{ question, history?: [{ role: "user" | "assistant", content }] }`, oldest first, on both `/ask` and `/ask/stream`.
