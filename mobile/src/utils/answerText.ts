@@ -1,7 +1,9 @@
 // A document id such as "kasko-cam". Requiring a hyphen leaves other bracketed text alone, e.g. "[not]".
 const ID = String.raw`(?:Kaynak(?:lar)?:\s*)?[a-z0-9]+(?:-[a-z0-9]+)+`;
 // Anything after the first id is dropped too: the model sometimes adds more, e.g. "[trafik-a-6-1, f]".
-const CITATION = new RegExp(String.raw`\s*\[${ID}(?![a-z0-9-])[^\]]*\]`, "gi");
+const TAG = String.raw`\s*\[${ID}(?![a-z0-9-])[^\]]*\]`;
+// Tags separated by commas go together with the commas: "Hayır [a-1], [b-2]." becomes "Hayır."
+const CITATION = new RegExp(String.raw`${TAG}(?:\s*,${TAG})*`, "gi");
 const UNFINISHED_BRACKET = /\s*\[[^\]]*$/;
 
 // The answer as shown to the user, without citation tags like [kasko-cam] or [Kaynak: a-b, c-d]:
