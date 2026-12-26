@@ -35,9 +35,10 @@ function streaming(pieces: (string | Uint8Array)[]): Response {
 }
 
 // Asks a question and records what arrived, even when askStream throws.
-function ask() {
-  const received = { text: "", sources: [] as Source[] };
-  const done = askStream("Muafiyet nedir?", [{ role: "user", content: "Kasko?" }], {
+function ask(policyId?: string) {
+  const received = { statuses: [] as string[], text: "", sources: [] as Source[] };
+  const done = askStream({ question: "Muafiyet nedir?", history: [{ role: "user", content: "Kasko?" }], policyId }, {
+    onStatus: (text) => received.statuses.push(text),
     onText: (text) => (received.text += text),
     onSources: (sources) => (received.sources = sources),
   });
@@ -60,6 +61,21 @@ describe("askStream", () => {
     });
   });
 
+  it("sends the selected policy and reports what the backend is doing", async () => {
+    let body: { policyId?: string } = {};
+    fakeFetch = async (_url, init) => {
+      body = JSON.parse(init.body);
+      return streaming([
+        line({ type: "status", text: "Poliçene bakılıyor…" }),
+        line({ type: "delta", text: "5.000 TL" }) + line({ type: "done" }),
+      ]);
+    };
+    const { received, done } = ask("police-ornek-kasko");
+    await done;
+    assert.equal(body.policyId, "police-ornek-kasko");
+    assert.deepEqual(received, { statuses: ["Poliçene bakılıyor…"], text: "5.000 TL", sources: [] });
+  });
+
   it("reports the text and the sources", async () => {
     fakeFetch = async () =>
       streaming([
@@ -68,7 +84,7 @@ describe("askStream", () => {
       ]);
     const { received, done } = ask();
     await done;
-    assert.deepEqual(received, { text: "Poliçede yazar.", sources: [source] });
+    assert.deepEqual(received, { statuses: [], text: "Poliçede yazar.", sources: [source] });
   });
 
   it("handles events and characters split between chunks", async () => {

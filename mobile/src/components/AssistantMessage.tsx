@@ -16,7 +16,10 @@ export function AssistantMessage({ message, onToggleSource }: Props) {
   return (
     <View style={[styles.box, status === "error" && styles.boxError]}>
       {status === "streaming" && answer === "" ? (
-        <ActivityIndicator style={styles.spinner} />
+        <View style={styles.waiting}>
+          <ActivityIndicator />
+          {message.progress !== undefined && <Text style={styles.progress}>{message.progress}</Text>}
+        </View>
       ) : (
         <Text style={[styles.text, status === "error" && styles.textError]}>{answer}</Text>
       )}
@@ -36,7 +39,8 @@ const styles = StyleSheet.create({
     borderLeftColor: colors.accent,
   },
   boxError: { borderLeftColor: colors.muted },
-  spinner: { alignSelf: "flex-start" },
+  waiting: { flexDirection: "row", alignItems: "center", gap: 10 },
+  progress: { fontSize: 14, color: "#666" },
   text: { fontSize: 16, lineHeight: 24, color: "#333" },
   textError: { color: colors.accent },
 });

@@ -1,0 +1,3 @@
+// The backend's address, set in mobile/.env.local (see .env.example). Expo inlines it at build time,
+// which only works when it is written exactly as process.env.EXPO_PUBLIC_...
+export const BACKEND_URL = process.env.EXPO_PUBLIC_BACKEND_URL?.replace(/\/+$/, "");

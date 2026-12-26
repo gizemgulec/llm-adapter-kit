@@ -5,7 +5,12 @@ import { AssistantMessage } from "./AssistantMessage";
 import { EmptyChat } from "./EmptyChat";
 import { UserMessage } from "./UserMessage";
 
-export function MessageList({ messages }: { messages: ChatMessage[] }) {
+type Props = {
+  messages: ChatMessage[];
+  hasPolicy: boolean;
+};
+
+export function MessageList({ messages, hasPolicy }: Props) {
   const scrollRef = useRef<ScrollView>(null);
   // Off once the user opens or closes a source, so the list doesn't jump away from what they're reading.
   // On again with the next question.
@@ -28,7 +33,7 @@ export function MessageList({ messages }: { messages: ChatMessage[] }) {
       }}
       keyboardShouldPersistTaps="handled"
     >
-      {messages.length === 0 && <EmptyChat />}
+      {messages.length === 0 && <EmptyChat hasPolicy={hasPolicy} />}
       {messages.map((message) =>
         message.role === "user" ? (
           <UserMessage key={message.id} content={message.content} />
