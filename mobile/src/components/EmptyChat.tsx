@@ -1,13 +1,14 @@
 import { StyleSheet, Text, View } from "react-native";
 
 // Shown before the first question.
-export function EmptyChat() {
+export function EmptyChat({ hasPolicy }: { hasPolicy: boolean }) {
   return (
     <View style={styles.empty}>
-      <Text style={styles.subtitle}>Poliçen hakkında bir soru sor</Text>
+      <Text style={styles.subtitle}>{hasPolicy ? "Seçtiğin poliçe hakkında bir soru sor" : "Kasko veya trafik sigortası hakkında bir soru sor"}</Text>
       <Text style={styles.hint}>
-        Örn: Alkollü kaza yaparsam kasko öder mi? Ardından "Peki trafik sigortası?" gibi takip
-        soruları sorabilirsin.
+        {hasPolicy
+          ? "Örn: Poliçem ne zaman bitiyor? Alkollü kaza yaparsam poliçem karşılar mı?"
+          : 'Örn: Alkollü kaza yaparsam kasko öder mi? Ardından "Peki trafik sigortası?" gibi takip soruları sorabilirsin.'}
       </Text>
     </View>
   );

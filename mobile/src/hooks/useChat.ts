@@ -1,5 +1,6 @@
 import { useRef, useState } from "react";
-import { askStream, BACKEND_URL } from "../api/askStream";
+import { askStream } from "../api/askStream";
+import { BACKEND_URL } from "../api/backend";
 import { MAX_QUESTION_LENGTH } from "../limits";
 import type { ChatMessage } from "../types";
 import { historyFrom } from "../utils/history";
@@ -17,6 +18,8 @@ function problemWith(question: string): string {
 // The state of the conversation, including the question being typed.
 export function useChat() {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
+  // The policy the questions are about, or undefined for the general terms.
+  const [policyId, setPolicyId] = useState<string>();
   const [question, setQuestion] = useState("");
   const [loading, setLoading] = useState(false);
   const [inputError, setInputError] = useState("");
@@ -44,7 +47,8 @@ export function useChat() {
     setLoading(true);
 
     try {
-      await askStream(normalizedQuestion, history, {
+      await askStream({ question: normalizedQuestion, history, policyId }, {
+        onStatus: (progress) => updateMessage(answerId, (message) => ({ ...message, progress })),
         onText: (text) => updateMessage(answerId, (message) => ({ ...message, content: message.content + text })),
         onSources: (sources) => updateMessage(answerId, (message) => ({ ...message, sources })),
       });
@@ -67,5 +71,12 @@ export function useChat() {
     setInputError("");
   };
 
-  return { messages, question, setQuestion, loading, inputError, ask, newChat };
+  // Starts a new conversation, so answers about one policy don't end up in questions about another.
+  const selectPolicy = (id: string | undefined) => {
+    if (id === policyId) return;
+    setPolicyId(id);
+    newChat();
+  };
+
+  return { messages, policyId, selectPolicy, question, setQuestion, loading, inputError, ask, newChat };
 }

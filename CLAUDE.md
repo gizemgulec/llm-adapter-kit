@@ -99,7 +99,8 @@ Everything in `src/domain/llm/` depends only on the provider interfaces in `type
     - In testing, the model cited its document in every answer where a document was retrieved.
 - **Mobile app** (`mobile/`): `App.tsx` only puts the screen together. Add new code to the matching place in `mobile/src/`, with each component's styles in its own file:
   - `components/`: the screen's parts. `MessageList` also controls the automatic scrolling.
-  - `hooks/useChat.ts`: the conversation, the question being typed, and its validation.
+  - `hooks/useChat.ts`: the conversation, the selected policy, the question being typed, and its validation. Selecting another policy starts a new conversation, so answers about one policy don't reach questions about another.
+  - `hooks/usePolicies.ts`: the policies from `GET /policies`. `PolicyPicker` shows them, says that a selected policy is only a sample, and offers a retry when loading fails; without a policy the app works as before.
   - `api/askStream.ts`: the request to the backend, reading the stream, and the timeout.
   - `test/`: tests for `utils/` and `api/`. `askStream.test.ts` replaces `expo/fetch`, which needs a device, with a fake. Components and `useChat` have no tests, so check changes to them in the simulator.
   - `utils/`: plain functions without React. Shared values are in `types.ts`, `limits.ts` and `colors.ts`.
@@ -119,7 +120,7 @@ Everything in `src/domain/llm/` depends only on the provider interfaces in `type
   - The server doesn't trust `X-Forwarded-For`. Behind a hosting provider's proxy, every user would share one limit, so set Express's `trust proxy` to that provider's proxy count when deploying. Never set it to `true`: clients could then fake their address.
   - CORS allows no web page unless it is listed in `ALLOWED_ORIGINS` (comma-separated, root `.env`). The native app isn't affected, but running it in a browser (`npx expo start --web`) needs `http://localhost:8081` there.
   - Neither identifies users: there is no login, so anyone who knows the address can still ask up to the limit.
-- **Policy agent** (`policyAgent.ts`; the server uses it, the mobile app doesn't yet): answers questions about the user's own policy. The model chooses between two tools: `getMyPolicy` and `searchTerms` (the `Retriever`, 5 documents per search).
+- **Policy agent** (`policyAgent.ts`): answers questions about the user's own policy. The model chooses between two tools: `getMyPolicy` and `searchTerms` (the `Retriever`, 5 documents per search).
   - **API**: `GET /policies` lists `{ id, title }`. A question with `policyId` (on `/ask` and `/ask/stream`) goes to the agent, one without it to `RagPipeline`. An unknown `policyId` is a 400.
     - On `/ask/stream` the agent sends `status` events ("Poliçene bakılıyor…", from `TOOL_STATUS` in `server/routes.ts`) while it looks things up, then the whole answer as one `delta`, because the tool loop doesn't stream.
     - Eval cases with a `policyId` run through the agent.
