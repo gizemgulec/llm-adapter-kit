@@ -4,7 +4,7 @@
 import express from "express";
 import cors from "cors";
 import { rateLimit } from "express-rate-limit";
-import { citedSources, type RagPipeline } from "../src/domain/llm/RagPipeline.js";
+import { citedSources, type RagPipeline } from "../src/domain/llm/ragPipeline.js";
 import type { ChatTurn } from "../src/domain/llm/types.js";
 import { ProviderUnavailableError } from "../src/domain/llm/errors.js";
 

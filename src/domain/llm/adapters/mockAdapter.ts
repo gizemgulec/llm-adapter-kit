@@ -1,4 +1,4 @@
-// src/domain/llm/adapters/MockAdapter.ts
+// src/domain/llm/adapters/mockAdapter.ts
 import type { LLMProvider, CompletionInput, CompletionResult } from "../types.js";
 
 // A mock provider that returns a fixed response instead of calling a real API.

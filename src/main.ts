@@ -1,11 +1,11 @@
 // src/main.ts
 import "dotenv/config";
-import { ModelStrategy } from "./domain/llm/ModelStrategy.js";
-import { TaskRouter } from "./domain/llm/TaskRouter.js";
-import { RagPipeline } from "./domain/llm/RagPipeline.js";
-import { Retriever } from "./domain/llm/Retriever.js";
+import { ModelStrategy } from "./domain/llm/modelStrategy.js";
+import { TaskRouter } from "./domain/llm/taskRouter.js";
+import { RagPipeline } from "./domain/llm/ragPipeline.js";
+import { Retriever } from "./domain/llm/retriever.js";
 import { loadKnowledge } from "./domain/llm/knowledgeBase.js";
-import { GeminiEmbeddingAdapter } from "./domain/llm/adapters/GeminiEmbeddingAdapter.js";
+import { GeminiEmbeddingAdapter } from "./domain/llm/adapters/geminiEmbeddingAdapter.js";
 
 async function run() {
   const apiKey = process.env.GEMINI_API_KEY;

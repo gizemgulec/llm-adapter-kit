@@ -1,4 +1,4 @@
-// src/domain/llm/SimpleAgent.ts
+// src/domain/llm/simpleAgent.ts
 import type { LLMProvider } from "./types.js";
 import { getPolicyInfo } from "./tools.js";
 

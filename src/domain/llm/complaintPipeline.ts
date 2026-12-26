@@ -1,4 +1,4 @@
-// src/domain/llm/ComplaintPipeline.ts
+// src/domain/llm/complaintPipeline.ts
 import type { LLMProvider } from "./types.js";
 
 // A multi-step chain that processes a customer complaint.

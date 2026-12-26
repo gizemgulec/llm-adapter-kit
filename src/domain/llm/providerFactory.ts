@@ -1,7 +1,7 @@
-// src/domain/llm/ProviderFactory.ts
+// src/domain/llm/providerFactory.ts
 import type { LLMProvider } from "./types.js";
-import { GeminiAdapter } from "./adapters/GeminiAdapter.js";
-import { MockAdapter } from "./adapters/MockAdapter.js";
+import { GeminiAdapter } from "./adapters/geminiAdapter.js";
+import { MockAdapter } from "./adapters/mockAdapter.js";
 
 // Which providers do we support?
 export type ProviderName = "gemini" | "mock";

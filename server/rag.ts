@@ -1,13 +1,13 @@
 // server/rag.ts
 // Wires the real providers into the RAG pipeline. Shared by the server and the eval set,
 // so the evals measure exactly what users get.
-import { RagPipeline } from "../src/domain/llm/RagPipeline.js";
-import { FallbackProvider } from "../src/domain/llm/FallbackProvider.js";
-import { Retriever } from "../src/domain/llm/Retriever.js";
+import { RagPipeline } from "../src/domain/llm/ragPipeline.js";
+import { FallbackProvider } from "../src/domain/llm/fallbackProvider.js";
+import { Retriever } from "../src/domain/llm/retriever.js";
 import { loadKnowledge } from "../src/domain/llm/knowledgeBase.js";
-import { ModelStrategy } from "../src/domain/llm/ModelStrategy.js";
-import { TaskRouter } from "../src/domain/llm/TaskRouter.js";
-import { GeminiEmbeddingAdapter } from "../src/domain/llm/adapters/GeminiEmbeddingAdapter.js";
+import { ModelStrategy } from "../src/domain/llm/modelStrategy.js";
+import { TaskRouter } from "../src/domain/llm/taskRouter.js";
+import { GeminiEmbeddingAdapter } from "../src/domain/llm/adapters/geminiEmbeddingAdapter.js";
 
 export function createRag(apiKey: string): RagPipeline {
   // Each task type has its own model, and the other model is its fallback.

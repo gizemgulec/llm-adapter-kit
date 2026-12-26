@@ -1,5 +1,5 @@
 // src/domain/llm/embeddings.ts
-// Embedding vectors come from an EmbeddingProvider (see adapters/GeminiEmbeddingAdapter.ts).
+// Embedding vectors come from an EmbeddingProvider (see adapters/geminiEmbeddingAdapter.ts).
 
 // İki vektörün ne kadar benzediğini ölçer (cosine similarity).
 // 1'e yakın = çok benzer, 0'a yakın = alakasız.

@@ -1,6 +1,6 @@
-// src/domain/llm/ModelStrategy.ts
+// src/domain/llm/modelStrategy.ts
 import type { LLMProvider, TaskType } from "./types.js";
-import { GeminiAdapter } from "./adapters/GeminiAdapter.js";
+import { GeminiAdapter } from "./adapters/geminiAdapter.js";
 
 // The strategy selects which model to use based on the task type.
 // The rule "simple task -> cheaper model, difficult task -> more capable model" lives here.

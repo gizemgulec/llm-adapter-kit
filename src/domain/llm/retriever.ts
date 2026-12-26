@@ -1,4 +1,4 @@
-// src/domain/llm/Retriever.ts
+// src/domain/llm/retriever.ts
 import type { EmbeddingProvider } from "./types.js";
 import type { EmbeddedChunk } from "./knowledgeBase.js";
 import { cosineSimilarity } from "./embeddings.js";

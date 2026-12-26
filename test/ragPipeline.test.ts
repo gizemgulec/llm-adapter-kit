@@ -1,7 +1,7 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { DONT_KNOW_ANSWER, RagPipeline, citedSources } from "../src/domain/llm/RagPipeline.js";
-import type { Retriever, RetrievedDocument } from "../src/domain/llm/Retriever.js";
+import { DONT_KNOW_ANSWER, RagPipeline, citedSources } from "../src/domain/llm/ragPipeline.js";
+import type { Retriever, RetrievedDocument } from "../src/domain/llm/retriever.js";
 import { collect, scriptedProvider, silenceLogs, streamingProvider } from "./helpers.js";
 
 silenceLogs();

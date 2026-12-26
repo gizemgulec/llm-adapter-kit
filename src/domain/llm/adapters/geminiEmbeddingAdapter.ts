@@ -1,4 +1,4 @@
-// src/domain/llm/adapters/GeminiEmbeddingAdapter.ts
+// src/domain/llm/adapters/geminiEmbeddingAdapter.ts
 import { GoogleGenAI } from "@google/genai";
 import type { EmbeddingProvider, EmbeddingPurpose } from "../types.js";
 

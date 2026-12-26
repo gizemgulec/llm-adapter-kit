@@ -86,11 +86,11 @@ Everything in `src/domain/llm/` depends only on the provider interfaces in `type
   - `embed(text, purpose)` takes `"question"` or `"document"` (Gemini's `taskType`), which ranked the right article higher in testing. At runtime only the question is embedded.
   - `Retriever` retries transient embedding errors through `withRetry`, then throws `ProviderUnavailableError` (from `errors.ts`, the base class of `AllProvidersFailedError`). The server maps any `ProviderUnavailableError` to 503.
   - There is deliberately no fallback to another embedding model: vectors from different models aren't comparable, so the documents and the question must be embedded by the same provider.
-  - Retrieval ranks chunks by cosine similarity (`MAX_DOCUMENTS = 8`, `MIN_RELEVANCE_SCORE = 0.67`; the comments in `Retriever.ts` hold the measurements). The threshold only drops clearly unrelated questions: no value separates answerable from unanswerable ones.
+  - Retrieval ranks chunks by cosine similarity (`MAX_DOCUMENTS = 8`, `MIN_RELEVANCE_SCORE = 0.67`; the comments in `retriever.ts` hold the measurements). The threshold only drops clearly unrelated questions: no value separates answerable from unanswerable ones.
   - **Uncited answers are never shown.** `onlyGrounded` holds the stream back until the answer cites a retrieved document, and replaces it with `DONT_KNOW_ANSWER` if it never does. When no document is found, the model isn't called. This was added because the model invented a rule and attributed it to the general terms. An invented sentence next to a cited one still gets through.
   - The prompt asks the model to cite `[kaynak-id]` and to answer "Bu konuda bilgim yok" when the context is insufficient.
   - `ask()` returns `{ answer, sources }`. The server spreads this into the `/ask` response, and the mobile app renders `sources`.
-  - **Only cited sources are shown.** `citedSources(answer, docs)` in `RagPipeline.ts` keeps the retrieved docs whose id appears in the answer as a whole token (`[kasko-a-6]`, `[Kaynak: kasko-a-6]`, `[a, b]`).
+  - **Only cited sources are shown.** `citedSources(answer, docs)` in `ragPipeline.ts` keeps the retrieved docs whose id appears in the answer as a whole token (`[kasko-a-6]`, `[Kaynak: kasko-a-6]`, `[a, b]`).
     - `ask()` applies it. `askStream()` returns all retrieved docs, and the server applies it once the stream ends.
     - An answer that cites nothing ("Bu konuda bilgim yok") shows no sources. Showing none is better than showing a wrong one.
     - The mobile app hides the citation tags when it renders an answer (`displayAnswer` in `mobile/src/utils/answerText.ts`). The message keeps the original text, so history still carries the citations. It recognizes only ids that contain a hyphen, so give new docs hyphenated ASCII ids.
@@ -127,6 +127,7 @@ Everything in `src/domain/llm/` depends only on the provider interfaces in `type
 ## Conventions
 
 - ESM with `module: nodenext`: relative imports must use the `.js` extension, even for `.ts` files. `verbatimModuleSyntax` is on, so type-only imports must use `import type`.
+- File names start with a lowercase letter (`ragPipeline.ts`), even when the file holds a class. Only React components (`.tsx`) start with an uppercase letter.
 - Code comments are in English. All user-facing strings, LLM prompts, error messages, and log lines are in **Turkish**. Keep new ones in Turkish.
 - `server/app.ts` validates `question` (must be a string, non-empty after trimming, at most `MAX_QUESTION_LENGTH` = 1000 characters). `mobile/src/limits.ts` duplicates `MAX_QUESTION_LENGTH` and `MAX_HISTORY_MESSAGES`; keep them in sync.
 - This is a learning and portfolio project. Keep changes incremental and targeted, not large rewrites.

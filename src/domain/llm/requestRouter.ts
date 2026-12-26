@@ -1,6 +1,6 @@
-// src/domain/llm/RequestRouter.ts
+// src/domain/llm/requestRouter.ts
 import type { LLMProvider } from "./types.js";
-import { ComplaintPipeline } from "./ComplaintPipeline.js";
+import { ComplaintPipeline } from "./complaintPipeline.js";
 
 // Type of the incoming request
 export type RequestType = "complaint" | "question";

@@ -1,6 +1,6 @@
-// src/domain/llm/RagPipeline.ts
+// src/domain/llm/ragPipeline.ts
 import type { ChatTurn, CompletionInput, LLMProvider, TaskType } from "./types.js";
-import type { Retriever, RetrievedDocument } from "./Retriever.js";
+import type { Retriever, RetrievedDocument } from "./retriever.js";
 
 // Shown when the documents don't answer the question.
 export const DONT_KNOW_ANSWER = "Bu konuda bilgim yok.";
