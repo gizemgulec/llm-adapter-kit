@@ -26,6 +26,11 @@ export function citedSources(answer: string, sources: RetrievedDocument[]): Retr
   });
 }
 
+// The documents as the model sees them, each with the id it should cite.
+export function formatDocuments(docs: RetrievedDocument[]): string {
+  return docs.map((doc) => `[Kaynak: ${doc.id}] ${doc.title}\n${doc.content}`).join("\n\n");
+}
+
 // Passes the answer on only once it has cited a retrieved document, and replaces it with
 // DONT_KNOW_ANSWER if it never does. An uncited answer isn't based on the documents: asked about the
 // no-claims discount, the model invented a rule and attributed it to the general terms, every time.
@@ -148,8 +153,7 @@ export class RagPipeline {
     docs.forEach((doc) => console.log(`  Kaynak: ${doc.id}`));
 
     // --- 2. AUGMENTED: Send the documents to the AI along with the question ---
-    // Number multiple documents and combine them into a single text
-    const context = docs.map((doc) => `[Kaynak: ${doc.id}] ${doc.title}\n${doc.content}`).join("\n\n");
+    const context = formatDocuments(docs);
     const prompt =
       `Aşağıdaki bilgilere dayanarak soruyu yanıtla. ` +
       // A real id as the example: with a placeholder like [kaynak-id], the model copied its wording.

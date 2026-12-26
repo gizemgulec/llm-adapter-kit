@@ -119,10 +119,16 @@ Everything in `src/domain/llm/` depends only on the provider interfaces in `type
   - The server doesn't trust `X-Forwarded-For`. Behind a hosting provider's proxy, every user would share one limit, so set Express's `trust proxy` to that provider's proxy count when deploying. Never set it to `true`: clients could then fake their address.
   - CORS allows no web page unless it is listed in `ALLOWED_ORIGINS` (comma-separated, root `.env`). The native app isn't affected, but running it in a browser (`npx expo start --web`) needs `http://localhost:8081` there.
   - Neither identifies users: there is no login, so anyone who knows the address can still ask up to the limit.
+- **Policy agent** (`policyAgent.ts`; not wired into the server yet): answers questions about the user's own policy. The model chooses between two tools: `getMyPolicy` and `searchTerms` (the `Retriever`, 5 documents per search).
+  - Policies come from a `PolicyStore` (`policyStore.ts`: `list()`, `get(id)`). The only implementation, `JsonPolicyStore`, reads the made-up policies in `data/sample-policies.json`; there is no login or real data. For a real source, write another `PolicyStore`.
+  - The caller passes the policy to `ask(question, policy, history)`, and `getMyPolicy` takes no arguments, so the model can't ask for another one.
+  - The policy is a citable source like an article (`[police-ornek-kasko]`). As in `RagPipeline`, only documents looked up for this question can be cited, and an answer citing none becomes `DONT_KNOW_ANSWER`.
+  - It uses the `"cheap"` task: a question takes 2 or more requests, and the stronger model's free tier allows 5 per minute.
+  - `runToolLoop` (`toolLoop.ts`) is the loop it shares with `MultiTurnAgent`: it sends the calls' results back as `tool` messages and stops after 4 turns. If the fallback model takes over mid-loop, it accepts the first model's calls (tested with both Gemini models).
 - **Orchestration demos** (not wired into the server):
   - `ComplaintPipeline` chains summarize → urgency.
   - `RequestRouter` classifies a message as complaint or question, then routes it.
-  - `MultiTurnAgent` uses native function calling: it sends `insuranceTools` from `tools.ts`, runs each returned call through `runTool`, appends the results as `tool` messages, and stops after 4 turns. Adding a tool means adding a definition and a handler in `tools.ts`.
+  - `MultiTurnAgent` uses native function calling: it sends `insuranceTools` from `tools.ts` and runs each returned call through `runTool`. `tools.ts` returns names and phone numbers for any policy number, so never expose it through the server.
   - `SimpleAgent` is the earlier single-turn version, kept as a "before" example. It still uses a text protocol (the model replies `TOOL:getPolicyInfo:<arg>`, which is parsed by hand).
   - `MockAdapter` ignores `tools` and always returns text.
 

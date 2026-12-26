@@ -1,0 +1,25 @@
+[
+  {
+    "id": "police-ornek-kasko",
+    "title": "Örnek kasko poliçesi",
+    "lines": [
+      "Sigorta: Kasko",
+      "Ürün: Genişletilmiş Kasko",
+      "Başlangıç: 1 Eylül 2026, bitiş: 1 Eylül 2027",
+      "Muafiyet: her hasarda 5.000 TL",
+      "Onarım: sigorta şirketinin anlaşmalı servislerinde",
+      "Ek sözleşmeyle alınan teminatlar: deprem, toprak kayması, fırtına, dolu, yıldırım ve yanardağ püskürmesi; sel ve su baskını",
+      "Ek sözleşmeyle alınabilen diğer teminatların hiçbiri bu poliçede yok (örneğin yurt dışında meydana gelen zararlar, anahtarın ele geçirilmesiyle çalınma)"
+    ]
+  },
+  {
+    "id": "police-ornek-trafik",
+    "title": "Örnek trafik sigortası poliçesi",
+    "lines": [
+      "Sigorta: Zorunlu trafik sigortası",
+      "Başlangıç: 15 Mart 2026, bitiş: 15 Mart 2027",
+      "Prim: tamamı peşin ödendi",
+      "Teminat limitleri bu örnek poliçede yazmıyor"
+    ]
+  }
+]
