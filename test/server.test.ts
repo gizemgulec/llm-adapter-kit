@@ -11,9 +11,10 @@ import {
   RATE_LIMIT_MESSAGE,
   UNAVAILABLE_MESSAGE,
   type AppOptions,
-  type AskService,
+  type AppServices,
 } from "../server/routes.js";
 import type { ChatTurn } from "../src/domain/llm/types.js";
+import type { Policy } from "../src/domain/llm/policyStore.js";
 import { ProviderUnavailableError } from "../src/domain/llm/errors.js";
 import type { RetrievedDocument } from "../src/domain/llm/retriever.js";
 import { silenceLogs } from "./helpers.js";
@@ -35,7 +36,7 @@ const unavailable = () => new ProviderUnavailableError("Gemini down");
 // The history each call received, newest last.
 const receivedHistories: ChatTurn[][] = [];
 
-const fakeRag: AskService = {
+const fakeRag: AppServices["rag"] = {
   async ask(question, history = []) {
     receivedHistories.push(history);
     if (question === "unavailable") throw unavailable();
@@ -53,12 +54,35 @@ const fakeRag: AskService = {
   },
 };
 
+const policy: Policy = { id: "police-ornek", title: "Örnek poliçe", lines: ["Muafiyet: gizli değil ama listede yok"] };
+const policySource: RetrievedDocument = { id: policy.id, title: policy.title, content: "Muafiyet", score: 1 };
+
+// The questions, policies and histories the fake agent received.
+const agentCalls: { question: string; policy: Policy; history: ChatTurn[] }[] = [];
+const fakeAgent: AppServices["policyAgent"] = {
+  async ask(question, askedPolicy, history = [], onTool = () => {}) {
+    agentCalls.push({ question, policy: askedPolicy, history });
+    if (question === "unavailable") throw unavailable();
+    onTool("getMyPolicy");
+    onTool("unknownTool");
+    if (question === "unavailable mid-stream") throw unavailable();
+    onTool("searchTerms");
+    return { answer: "Evet [police-ornek]", sources: [policySource] };
+  },
+};
+
+const services: AppServices = {
+  rag: fakeRag,
+  policyAgent: fakeAgent,
+  policies: { list: async () => [policy], get: async (id) => (id === policy.id ? policy : undefined) },
+};
+
 let server: Server;
 let baseUrl: string;
 
 before(async () => {
   // A high limit, so the rate limit doesn't affect the other tests.
-  server = createApp(fakeRag, { maxQuestionsPerMinute: 10_000 }).listen(0);
+  server = createApp(services, { maxQuestionsPerMinute: 10_000 }).listen(0);
   await once(server, "listening");
   baseUrl = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
 });
@@ -105,6 +129,61 @@ describe("server", () => {
       }
     });
   }
+
+  describe("policies", () => {
+    it("GET /policies lists ids and titles only", async () => {
+      const res = await fetch(baseUrl + "/policies");
+      assert.deepEqual(await res.json(), { policies: [{ id: "police-ornek", title: "Örnek poliçe" }] });
+    });
+
+    for (const path of ["/ask", "/ask/stream"]) {
+      for (const policyId of ["yok", "", 42, null]) {
+        it(`${path} rejects policyId ${JSON.stringify(policyId)} with 400`, async () => {
+          const res = await post(path, { question: "Soru?", policyId });
+          assert.equal(res.status, 400);
+          assert.deepEqual(await res.json(), { error: "Poliçe bulunamadı." });
+        });
+      }
+
+      it(`${path} asks the agent, not the RAG pipeline, when there is a policyId`, async () => {
+        const ragCalls = receivedHistories.length;
+        const history = [{ role: "user", content: "Deprem?" }, { role: "assistant", content: "Evet." }];
+        await (await post(path, { question: " Peki sel? ", history, policyId: policy.id })).text();
+        assert.deepEqual(agentCalls.at(-1), { question: "Peki sel?", policy, history });
+        assert.equal(receivedHistories.length, ragCalls);
+      });
+
+      it(`${path} returns 503 when the agent is unavailable before it starts`, async () => {
+        const res = await post(path, { question: "unavailable", policyId: policy.id });
+        assert.equal(res.status, 503);
+        assert.deepEqual(await res.json(), { error: UNAVAILABLE_MESSAGE });
+      });
+    }
+
+    it("/ask returns the agent's answer and sources", async () => {
+      const res = await post("/ask", { question: "Soru?", policyId: policy.id });
+      assert.deepEqual(await res.json(), { question: "Soru?", answer: "Evet [police-ornek]", sources: [policySource] });
+    });
+
+    it("/ask/stream reports what the agent does, then the answer", async () => {
+      const res = await post("/ask/stream", { question: "Soru?", policyId: policy.id });
+      assert.deepEqual(await events(res), [
+        { type: "status", text: "Poliçene bakılıyor…" },
+        { type: "status", text: "Genel şartlarda aranıyor…" },
+        { type: "delta", text: "Evet [police-ornek]" },
+        { type: "sources", sources: [policySource] },
+        { type: "done" },
+      ]);
+    });
+
+    it("/ask/stream ends with an error event when the agent fails after a status", async () => {
+      const res = await post("/ask/stream", { question: "unavailable mid-stream", policyId: policy.id });
+      assert.deepEqual(await events(res), [
+        { type: "status", text: "Poliçene bakılıyor…" },
+        { type: "error", error: UNAVAILABLE_MESSAGE },
+      ]);
+    });
+  });
 
   describe("history", () => {
     const turn = (role: "user" | "assistant", content: string) => ({ role, content });
@@ -204,7 +283,7 @@ describe("server", () => {
 
 // Runs a test against its own server, so each one starts with a fresh request count.
 async function withServer(options: AppOptions, test: (url: string) => Promise<void>) {
-  const ownServer = createApp(fakeRag, options).listen(0);
+  const ownServer = createApp(services, options).listen(0);
   await once(ownServer, "listening");
   try {
     await test(`http://127.0.0.1:${(ownServer.address() as AddressInfo).port}`);

@@ -5,6 +5,8 @@ import express from "express";
 import cors from "cors";
 import { rateLimit } from "express-rate-limit";
 import { citedSources, type RagPipeline } from "../src/domain/llm/ragPipeline.js";
+import type { PolicyAgent } from "../src/domain/llm/policyAgent.js";
+import type { Policy, PolicyStore } from "../src/domain/llm/policyStore.js";
 import type { ChatTurn } from "../src/domain/llm/types.js";
 import { ProviderUnavailableError } from "../src/domain/llm/errors.js";
 
@@ -27,20 +29,36 @@ export type AppOptions = {
   maxQuestionsPerMinute?: number;
 };
 
-// The part of RagPipeline the routes use.
-export type AskService = Pick<RagPipeline, "ask" | "askStream">;
+// The parts of the domain layer the routes use.
+export type AppServices = {
+  // Answers questions about the general terms.
+  rag: Pick<RagPipeline, "ask" | "askStream">;
+  // Answers questions that come with a policy.
+  policyAgent: Pick<PolicyAgent, "ask">;
+  policies: PolicyStore;
+};
 
-type ParsedRequest = { question: string; history: ChatTurn[] } | { error: string };
+// Shown in the app while the policy agent works.
+const TOOL_STATUS: Record<string, string> = {
+  getMyPolicy: "Poliçene bakılıyor…",
+  searchTerms: "Genel şartlarda aranıyor…",
+};
 
-// Validates the request body: { question, history? }.
-function parseRequest(body: unknown): ParsedRequest {
+type ParsedRequest = { question: string; history: ChatTurn[]; policy?: Policy } | { error: string };
+
+// Validates the request body: { question, history?, policyId? }.
+async function parseRequest(body: unknown, policies: PolicyStore): Promise<ParsedRequest> {
   const parsedQuestion = parseQuestion((body as { question?: unknown } | undefined)?.question);
   if ("error" in parsedQuestion) return parsedQuestion;
 
   const parsedHistory = parseHistory((body as { history?: unknown } | undefined)?.history);
   if ("error" in parsedHistory) return parsedHistory;
 
-  return { question: parsedQuestion.question, history: parsedHistory.history };
+  const request = { question: parsedQuestion.question, history: parsedHistory.history };
+  const policyId = (body as { policyId?: unknown } | undefined)?.policyId;
+  if (policyId === undefined) return request;
+  const policy = typeof policyId === "string" ? await policies.get(policyId) : undefined;
+  return policy ? { ...request, policy } : { error: "Poliçe bulunamadı." };
 }
 
 // History comes from the client: [{ role: "user" | "assistant", content }], oldest first.
@@ -82,7 +100,7 @@ function parseQuestion(question: unknown): { question: string } | { error: strin
 }
 
 export function createApp(
-  rag: AskService,
+  { rag, policyAgent, policies }: AppServices,
   { allowedOrigins = [], maxQuestionsPerMinute = MAX_QUESTIONS_PER_MINUTE }: AppOptions = {}
 ) {
   const app = express();
@@ -109,16 +127,25 @@ export function createApp(
     res.json({ status: "ok" });
   });
 
-  // --- Main endpoint: accept a question, run it through RAG, and return the answer ---
+  // --- The policies a question can be asked about ---
+  app.get("/policies", async (req, res) => {
+    const list = await policies.list();
+    res.json({ policies: list.map(({ id, title }) => ({ id, title })) });
+  });
+
+  // --- Main endpoint: accept a question and return the answer ---
+  // With a policyId, the policy agent answers; otherwise the RAG pipeline does.
   app.post("/ask", async (req, res) => {
     try {
-      const parsed = parseRequest(req.body);
+      const parsed = await parseRequest(req.body, policies);
       if ("error" in parsed) {
         return res.status(400).json({ error: parsed.error });
       }
 
       console.log("[Gelen soru]:", parsed.question);
-      const result = await rag.ask(parsed.question, parsed.history);
+      const result = parsed.policy
+        ? await policyAgent.ask(parsed.question, parsed.policy, parsed.history)
+        : await rag.ask(parsed.question, parsed.history);
       console.log("[Dönen cevap]:", result.answer);
 
       res.json({ question: parsed.question, ...result });
@@ -134,31 +161,53 @@ export function createApp(
 
   // --- Streaming endpoint: same as /ask, but the answer arrives chunk by chunk ---
   // Response is NDJSON (one JSON object per line):
-  //   {"type":"delta","text":"..."}        zero or more answer chunks
+  //   {"type":"status","text":"..."}       only with a policyId: what the agent is doing
+  //   {"type":"delta","text":"..."}        zero or more answer chunks (one with a policyId)
   //   {"type":"sources","sources":[...]}   once, after the answer: the documents it cites
   //   {"type":"done"}                      the answer is complete
   //   {"type":"error","error":"..."}       the stream failed after it started
   app.post("/ask/stream", async (req, res) => {
-    const parsed = parseRequest(req.body);
-    if ("error" in parsed) {
-      return res.status(400).json({ error: parsed.error });
-    }
-
     let clientClosed = false;
     res.on("close", () => {
       clientClosed = true;
     });
 
     const send = (event: object) => res.write(JSON.stringify(event) + "\n");
-
-    try {
-      console.log("[Gelen soru (stream)]:", parsed.question);
-      const { answer, sources } = await rag.askStream(parsed.question, parsed.history);
-
+    const startStream = () => {
+      if (res.headersSent) return;
       res.status(200);
       res.setHeader("Content-Type", "application/x-ndjson; charset=utf-8");
       res.setHeader("Cache-Control", "no-cache");
       res.flushHeaders();
+    };
+
+    try {
+      const parsed = await parseRequest(req.body, policies);
+      if ("error" in parsed) {
+        return res.status(400).json({ error: parsed.error });
+      }
+
+      console.log("[Gelen soru (stream)]:", parsed.question);
+      if (parsed.policy) {
+        const { answer, sources } = await policyAgent.ask(parsed.question, parsed.policy, parsed.history, (tool) => {
+          const text = TOOL_STATUS[tool];
+          if (!text || clientClosed) return;
+          startStream();
+          send({ type: "status", text });
+        });
+        console.log("[Dönen cevap (stream)]:", answer);
+        if (!clientClosed) {
+          startStream();
+          // The agent's answer is complete by now: tool calls can't be streamed.
+          send({ type: "delta", text: answer });
+          send({ type: "sources", sources });
+          send({ type: "done" });
+        }
+        return res.end();
+      }
+
+      const { answer, sources } = await rag.askStream(parsed.question, parsed.history);
+      startStream();
 
       let fullAnswer = "";
       for await (const text of answer) {
