@@ -42,6 +42,7 @@ Mobile (run from `mobile/`):
 
 ```bash
 npx expo start
+npm test                     # unit tests in mobile/test/ (node:test via the root project's tsx, so install the root first)
 npx expo install <package>   # use this, not npm install, for SDK-compatible versions
 npx tsc --noEmit
 ```
@@ -100,6 +101,7 @@ Everything in `src/domain/llm/` depends only on the provider interfaces in `type
   - `components/`: the screen's parts. `MessageList` also controls the automatic scrolling.
   - `hooks/useChat.ts`: the conversation, the question being typed, and its validation.
   - `api/askStream.ts`: the request to the backend, reading the stream, and the timeout.
+  - `test/`: tests for `utils/` and `api/`. `askStream.test.ts` replaces `expo/fetch`, which needs a device, with a fake. Components and `useChat` have no tests, so check changes to them in the simulator.
   - `utils/`: plain functions without React. Shared values are in `types.ts`, `limits.ts` and `colors.ts`.
 - **Conversation history** (stateless server):
   - The client keeps the conversation and sends it with every question: `{ question, history?: [{ role: "user" | "assistant", content }] }`, oldest first, on both `/ask` and `/ask/stream`.

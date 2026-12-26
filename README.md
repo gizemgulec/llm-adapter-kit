@@ -43,6 +43,7 @@ npx expo start
 
 # Tests (no API key or network needed)
 npm test
+cd mobile && npm test   # needs the root npm install too
 
 # After changing a text in knowledge/: update the stored embeddings
 npm run ingest

@@ -1,21 +1,8 @@
 import { useRef, useState } from "react";
 import { askStream, BACKEND_URL } from "../api/askStream";
-import { MAX_HISTORY_MESSAGES, MAX_QUESTION_LENGTH } from "../limits";
-import type { ChatMessage, ChatTurn } from "../types";
-
-// The conversation sent with the next question: only exchanges whose answer completed,
-// so a failed answer (and the question that caused it) doesn't confuse the model.
-function historyFrom(messages: ChatMessage[]): ChatTurn[] {
-  const turns: ChatTurn[] = [];
-  for (let i = 0; i + 1 < messages.length; i++) {
-    const question = messages[i];
-    const answer = messages[i + 1];
-    if (question?.role === "user" && answer?.role === "assistant" && answer.status === "done") {
-      turns.push({ role: "user", content: question.content }, { role: "assistant", content: answer.content });
-    }
-  }
-  return turns.slice(-MAX_HISTORY_MESSAGES);
-}
+import { MAX_QUESTION_LENGTH } from "../limits";
+import type { ChatMessage } from "../types";
+import { historyFrom } from "../utils/history";
 
 // Why the question can't be sent, or "" if it can.
 function problemWith(question: string): string {
