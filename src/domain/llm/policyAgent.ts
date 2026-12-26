@@ -44,10 +44,12 @@ export class PolicyAgent {
   ) {}
 
   // `history` holds the earlier turns, oldest first, without the current question (as in RagPipeline).
+  // `onTool` is called with the name of each tool before it runs, to show the user what is happening.
   async ask(
     question: string,
     policy: Policy,
-    history: ChatTurn[] = []
+    history: ChatTurn[] = [],
+    onTool: (name: string) => void = () => {}
   ): Promise<{ answer: string; sources: RetrievedDocument[] }> {
     // Everything the tools returned for this question; only these can be cited.
     const found = new Map<string, RetrievedDocument>();
@@ -57,6 +59,7 @@ export class PolicyAgent {
     };
 
     const runTool = async (call: ToolCall): Promise<string> => {
+      onTool(call.name);
       switch (call.name) {
         case "getMyPolicy":
           return show([{ id: policy.id, title: policy.title, content: policy.lines.join("\n"), score: 1 }]);
@@ -103,12 +106,14 @@ export class PolicyAgent {
     const date = this.today().toLocaleDateString("tr-TR", { dateStyle: "long", timeZone: "Europe/Istanbul" });
     return (
       `Sen bir sigorta destek asistanısın. Bugünün tarihi: ${date}. ` +
+      `Kullanıcının seçtiği poliçe: ${policy.title}. ` +
       "Kullanıcının kendi poliçesiyle ilgili bilgileri getMyPolicy ile, sigorta kurallarını searchTerms ile öğren. " +
       "Bir zararın karşılanıp karşılanmadığı sorulursa ikisine de bak: poliçede bir teminatın olması, " +
       "genel şartlarda teminat dışı sayılan durumları kapsamaz. " +
       "Her soruda gereken araçları yeniden çağır; önceki cevaplardaki bilgilere güvenme. " +
       "Sadece araçlardan gelen bilgilere dayan; onlarda yazmayan bir kuralı genel bilginden ekleme. " +
       "Kasko ile trafik sigortasının kuralları farklıdır: birinin kuralını diğeri için kullanma. " +
+      "Sadece seçilen poliçenin sigorta türünü ara ve anlat; diğerinden ancak kullanıcı onu sorarsa bahset. " +
       "Soru önceki konuşmanın devamıysa, orada konuşulan duruma göre cevap ver. " +
       "Her iddianın sonunda, dayandığı kaynağın kimliğini köşeli parantez içinde aynen yaz, " +
       `örneğin [${policy.id}]. Paranteze madde veya bent numarası ekleme. ` +
