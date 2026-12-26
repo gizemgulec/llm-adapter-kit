@@ -1,6 +1,6 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { AllProvidersFailedError, FallbackProvider } from "../src/domain/llm/FallbackProvider.js";
+import { AllProvidersFailedError, FallbackProvider } from "../src/domain/llm/fallbackProvider.js";
 import { ProviderUnavailableError } from "../src/domain/llm/errors.js";
 import { collect, httpError, scriptedProvider, silenceLogs, streamingProvider } from "./helpers.js";
 

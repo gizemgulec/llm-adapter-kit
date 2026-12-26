@@ -1,6 +1,6 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { MultiTurnAgent } from "../src/domain/llm/MultiTurnAgent.js";
+import { MultiTurnAgent } from "../src/domain/llm/multiTurnAgent.js";
 import { insuranceTools, runTool } from "../src/domain/llm/tools.js";
 import { scriptedProvider, silenceLogs } from "./helpers.js";
 

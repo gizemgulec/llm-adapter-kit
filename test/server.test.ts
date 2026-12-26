@@ -15,7 +15,7 @@ import {
 } from "../server/app.js";
 import type { ChatTurn } from "../src/domain/llm/types.js";
 import { ProviderUnavailableError } from "../src/domain/llm/errors.js";
-import type { RetrievedDocument } from "../src/domain/llm/Retriever.js";
+import type { RetrievedDocument } from "../src/domain/llm/retriever.js";
 import { silenceLogs } from "./helpers.js";
 
 silenceLogs();

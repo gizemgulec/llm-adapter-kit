@@ -3,8 +3,8 @@ import assert from "node:assert/strict";
 import { withTimeout } from "../src/domain/llm/timeout.js";
 import { withRetry } from "../src/domain/llm/retry.js";
 import { ProviderTimeoutError, ProviderUnavailableError } from "../src/domain/llm/errors.js";
-import { FallbackProvider } from "../src/domain/llm/FallbackProvider.js";
-import { Retriever } from "../src/domain/llm/Retriever.js";
+import { FallbackProvider } from "../src/domain/llm/fallbackProvider.js";
+import { Retriever } from "../src/domain/llm/retriever.js";
 import type { LLMProvider } from "../src/domain/llm/types.js";
 import { collect, hangingProvider, scriptedProvider, silenceLogs, streamingProvider } from "./helpers.js";
 

@@ -3,7 +3,7 @@
 // Only new or changed chunks are embedded.
 import "dotenv/config";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
-import { GeminiEmbeddingAdapter } from "../src/domain/llm/adapters/GeminiEmbeddingAdapter.js";
+import { GeminiEmbeddingAdapter } from "../src/domain/llm/adapters/geminiEmbeddingAdapter.js";
 import {
   INDEX_URL,
   embeddingText,

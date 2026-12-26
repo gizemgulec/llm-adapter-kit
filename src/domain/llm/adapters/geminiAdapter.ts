@@ -1,4 +1,4 @@
-// src/domain/llm/adapters/GeminiAdapter.ts
+// src/domain/llm/adapters/geminiAdapter.ts
 import { GoogleGenAI, type Content, type GenerateContentParameters, type Part } from "@google/genai";
 import type {
   LLMProvider,

@@ -1,8 +1,8 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { TaskRouter } from "../src/domain/llm/TaskRouter.js";
-import { RagPipeline } from "../src/domain/llm/RagPipeline.js";
-import type { Retriever, RetrievedDocument } from "../src/domain/llm/Retriever.js";
+import { TaskRouter } from "../src/domain/llm/taskRouter.js";
+import { RagPipeline } from "../src/domain/llm/ragPipeline.js";
+import type { Retriever, RetrievedDocument } from "../src/domain/llm/retriever.js";
 import { collect, scriptedProvider, silenceLogs } from "./helpers.js";
 
 silenceLogs();
