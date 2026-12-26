@@ -30,7 +30,7 @@ Tests:
 - Tests live in `test/*.test.ts` and use `node:test` with `node:assert/strict`. There are no extra dependencies.
 - They make no network calls and need no API key. Fakes are in `test/helpers.ts`: `scriptedProvider`, `streamingProvider`, `httpError`, and `silenceLogs`.
 - Node 20 doesn't discover `.ts` test files on its own, so the files are passed explicitly (`test/*.test.ts`, expanded by the shell). A new test file must match that pattern.
-- The routes live in `server/app.ts` (`createApp(rag)`), separate from `server/rag.ts` (which wires the real providers) and `server/index.ts` (which listens), so `test/server.test.ts` can run the real app against a fake pipeline on a random port.
+- The routes live in `server/routes.ts` (`createApp(rag)`), separate from `server/rag.ts` (which wires the real providers) and `server/index.ts` (which listens), so `test/server.test.ts` can run the real app against a fake pipeline on a random port.
 
 Evals (`eval/`):
 - `cases.ts` holds questions with the documents that answer them and patterns the answer must (not) match. `check.ts` applies them; there is no LLM judge. Add a case whenever a wrong answer is found.
@@ -51,7 +51,7 @@ The backend address comes from `EXPO_PUBLIC_BACKEND_URL` in `mobile/.env.local` 
 
 ## Architecture
 
-Everything in `src/domain/llm/` depends only on the provider interfaces in `types.ts`: `LLMProvider` (`complete(CompletionInput) → CompletionResult`) and `EmbeddingProvider` (`embed(text) → number[]`). Higher layers never import a concrete provider; concrete adapters are wired together only in `server/rag.ts` and `src/main.ts`. Route handlers and validation live in `server/app.ts`.
+Everything in `src/domain/llm/` depends only on the provider interfaces in `types.ts`: `LLMProvider` (`complete(CompletionInput) → CompletionResult`) and `EmbeddingProvider` (`embed(text) → number[]`). Higher layers never import a concrete provider; concrete adapters are wired together only in `server/rag.ts` and `src/main.ts`. Route handlers and validation live in `server/routes.ts`.
 
 `types.ts` also defines provider-neutral tool calling: `CompletionInput.tools` (`ToolDefinition` with a JSON Schema `parameters`), `CompletionResult.toolCalls`, and a `Message` union with `user`, `assistant` (optionally carrying `toolCalls`) and `tool` (a tool result) roles. Adapters translate these to the provider format. `ToolCall.providerMetadata` is opaque round-trip data (Gemini's `thoughtSignature`); keep it on the assistant message, or Gemini rejects the next request.
 
@@ -105,7 +105,7 @@ Everything in `src/domain/llm/` depends only on the provider interfaces in `type
   - `utils/`: plain functions without React. Shared values are in `types.ts`, `limits.ts` and `colors.ts`.
 - **Conversation history** (stateless server):
   - The client keeps the conversation and sends it with every question: `{ question, history?: [{ role: "user" | "assistant", content }] }`, oldest first, on both `/ask` and `/ask/stream`.
-  - The server validates it in `server/app.ts`: 400 on a malformed item or on content over `MAX_HISTORY_MESSAGE_LENGTH`. It drops empty turns, keeps the last `MAX_HISTORY_MESSAGES` (10), and starts on a user turn.
+  - The server validates it in `server/routes.ts`: 400 on a malformed item or on content over `MAX_HISTORY_MESSAGE_LENGTH`. It drops empty turns, keeps the last `MAX_HISTORY_MESSAGES` (10), and starts on a user turn.
   - `RagPipeline.ask/askStream(question, history)` puts `history` before the current prompt. Only the current question's prompt carries documents.
   - Retrieval for follow-ups (`findDocuments`): search with the question alone and, in parallel, together with the last 2 questions. The question's own documents (up to 8) are kept, and up to 3 from the second search are added.
     - The question alone isn't enough even when it finds documents: "Peki trafik sigortası?" after a question about alcohol finds 8 general articles, while the one about alcohol ranks 30th.
@@ -113,7 +113,7 @@ Everything in `src/domain/llm/` depends only on the provider interfaces in `type
     - If the question alone finds nothing, search with each of the last 3 questions prepended and use the newest one that finds documents. It looks further back because of cases like kasko → evcil hayvan (no docs) → "Ya alkollüysem?", where the topic is two questions back.
     - An LLM rewrite of the question was more accurate but added ~13s per follow-up.
   - The mobile app sends only completed exchanges (a failed answer and its question are left out) and keeps the last 10 messages. "Yeni sohbet" clears the conversation.
-- **Access limits** (`createApp(rag, { allowedOrigins, maxQuestionsPerMinute })` in `server/app.ts`):
+- **Access limits** (`createApp(rag, { allowedOrigins, maxQuestionsPerMinute })` in `server/routes.ts`):
   - Each IP address may ask `MAX_QUESTIONS_PER_MINUTE` (10) questions, over `/ask` and `/ask/stream` together (`express-rate-limit`). Beyond that the server returns 429 with a Turkish message, which the mobile app shows. Rejected and invalid requests count too; `/health` isn't limited.
   - Counts are in memory: they reset on restart and aren't shared between server instances.
   - The server doesn't trust `X-Forwarded-For`. Behind a hosting provider's proxy, every user would share one limit, so set Express's `trust proxy` to that provider's proxy count when deploying. Never set it to `true`: clients could then fake their address.
@@ -137,7 +137,7 @@ Everything in `src/domain/llm/` depends only on the provider interfaces in `type
 - ESM with `module: nodenext`: relative imports must use the `.js` extension, even for `.ts` files. `verbatimModuleSyntax` is on, so type-only imports must use `import type`.
 - File names start with a lowercase letter (`ragPipeline.ts`), even when the file holds a class. Only React components (`.tsx`) start with an uppercase letter.
 - Code comments are in English. All user-facing strings, LLM prompts, error messages, and log lines are in **Turkish**. Keep new ones in Turkish.
-- `server/app.ts` validates `question` (must be a string, non-empty after trimming, at most `MAX_QUESTION_LENGTH` = 1000 characters). `mobile/src/limits.ts` duplicates `MAX_QUESTION_LENGTH` and `MAX_HISTORY_MESSAGES`; keep them in sync.
+- `server/routes.ts` validates `question` (must be a string, non-empty after trimming, at most `MAX_QUESTION_LENGTH` = 1000 characters). `mobile/src/limits.ts` duplicates `MAX_QUESTION_LENGTH` and `MAX_HISTORY_MESSAGES`; keep them in sync.
 - This is a learning and portfolio project. Keep changes incremental and targeted, not large rewrites.
 - Don't add claims to the README or docs that the code doesn't support (e.g. fine-tuning/LoRA, on-device AI, native bridges, none of which exist).
 - Gemini model names change often. If a model name errors, look up the current name instead of guessing.

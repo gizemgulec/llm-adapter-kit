@@ -1,7 +1,7 @@
 // server/index.ts
-// Starts the server. Routes live in app.ts; the real providers are wired in rag.ts.
+// Starts the server. Routes live in routes.ts; the real providers are wired in rag.ts.
 import "dotenv/config";
-import { createApp } from "./app.js";
+import { createApp } from "./routes.js";
 import { createRag } from "./rag.js";
 
 const apiKey = process.env.GEMINI_API_KEY;

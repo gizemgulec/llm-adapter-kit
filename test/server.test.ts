@@ -12,7 +12,7 @@ import {
   UNAVAILABLE_MESSAGE,
   type AppOptions,
   type AskService,
-} from "../server/app.js";
+} from "../server/routes.js";
 import type { ChatTurn } from "../src/domain/llm/types.js";
 import { ProviderUnavailableError } from "../src/domain/llm/errors.js";
 import type { RetrievedDocument } from "../src/domain/llm/retriever.js";

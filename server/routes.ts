@@ -1,4 +1,4 @@
-// server/app.ts
+// server/routes.ts
 // The Express app, separate from index.ts (which wires real providers and listens on a port),
 // so the routes can be tested with a fake pipeline.
 import express from "express";
