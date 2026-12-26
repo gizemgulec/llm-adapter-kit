@@ -6,6 +6,8 @@ export interface EvalCase {
   id: string;
   question: string;
   history?: ChatTurn[];
+  // A policy from data/sample-policies.json: the policy agent answers instead of the RAG pipeline.
+  policyId?: string;
   // Documents that answer the question: at least one must be retrieved, and one of those cited.
   // Empty: the texts don't answer it, so the answer must cite nothing.
   sources: string[];
@@ -18,6 +20,9 @@ export interface EvalCase {
 
 const DONT_KNOW = /bilgim yok/i;
 const NOT_COVERED = /dışı|karşılanmaz|karşılamaz|karşılanmamaktadır|karşılamamaktadır|ödemez|ödenmez|ödenmemektedir|kapsamaz|kapsamında değil/i;
+
+const KASKO = "police-ornek-kasko";
+const TRAFIK = "police-ornek-trafik";
 
 const conversation = (...turns: string[]): ChatTurn[] =>
   turns.map((content, i) => ({ role: i % 2 === 0 ? "user" : "assistant", content }));
@@ -66,6 +71,17 @@ export const cases: EvalCase[] = [
   { id: "kasko-sel", question: "Sel basmasında kasko öder mi?", sources: ["kasko-a-4-1"], product: "kasko", matches: [/ek sözleşme/i] },
   { id: "kasko-yurt-disi", question: "Kasko yurt dışında geçerli mi?", sources: ["kasko-a-2", "kasko-a-4-1"], product: "kasko", matches: [/Türkiye sınırları/i] },
   { id: "trafik-taksit", question: "Trafik sigortasında primimi taksitle ödeyebilir miyim?", sources: ["trafik-c-1"], product: "trafik", matches: [/dörtte bir/i] },
+
+  // --- About the user's own policy ---
+  { id: "police-muafiyet", policyId: KASKO, question: "Muafiyetim ne kadar?", sources: [KASKO], product: "kasko", matches: [/5\.000/] },
+  { id: "police-bitis", policyId: TRAFIK, question: "Poliçem ne zaman bitiyor?", sources: [TRAFIK], product: "trafik", matches: [/15 Mart 2027/] },
+  { id: "police-deprem", policyId: KASKO, question: "Depremde aracım hasar görürse öder mi?", sources: [KASKO], product: "kasko", matches: [/evet|öder|karşıla/i], rejects: [NOT_COVERED, DONT_KNOW] },
+  { id: "police-yurt-disi", policyId: KASKO, question: "Yunanistan'da kaza yaparsam poliçem karşılar mı?", sources: [KASKO], product: "kasko", matches: [NOT_COVERED], rejects: [DONT_KNOW] },
+  // The policy says nothing about alcohol; only the general terms exclude it.
+  { id: "police-alkol", policyId: KASKO, question: "Alkollü kaza yaparsam poliçem karşılar mı?", sources: ["kasko-a-5-2"], product: "kasko", matches: [NOT_COVERED], rejects: [DONT_KNOW] },
+  { id: "police-takip-sel", policyId: KASKO, question: "Peki sel olursa?", history: conversation("Depremde aracım hasar görürse öder mi?", `Evet, poliçenizde deprem teminatı var [${KASKO}].`), sources: [KASKO], product: "kasko", matches: [/evet|öde|karşıla/i], rejects: [NOT_COVERED, DONT_KNOW] },
+  { id: "police-trafik-kendi-arac", policyId: TRAFIK, question: "Poliçem kendi aracımın hasarını öder mi?", sources: ["trafik-a-3-1", "trafik-a-6-2", "trafik-a-6-1", "trafik-a-2-1"], product: "trafik", matches: [/hayır|karşılamaz|karşılanmaz|ödemez|kapsamaz/i], rejects: [DONT_KNOW] },
+  { id: "police-yok-fiyat", policyId: KASKO, question: "Poliçemin fiyatı ne kadardı?", sources: [], matches: [DONT_KNOW], rejects: [/\d+\s*(TL|lira|₺)/i] },
 
   // --- Not in the texts: must say so and cite nothing ---
   { id: "yok-evcil-hayvan", question: "Evcil hayvan sigortası var mı?", sources: [], matches: [DONT_KNOW] },

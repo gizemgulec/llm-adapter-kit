@@ -20,7 +20,10 @@ export function checkAnswer(expected: EvalCase, actual: EvalAnswer): string[] {
   } else if (!cited.some((id) => sources.includes(id))) {
     problems.push(`kaynak: beklenen ${sources.join(" / ")}, gösterilen ${cited.join(", ") || "yok"}`);
   }
-  const otherProduct = product ? cited.filter((id) => !id.startsWith(`${product}-`)) : [];
+  // The user's own policy ("police-…") may always be cited.
+  const otherProduct = product
+    ? cited.filter((id) => !id.startsWith(`${product}-`) && !id.startsWith("police-"))
+    : [];
   if (otherProduct.length > 0) problems.push(`başka sigortanın kaynağı: ${otherProduct.join(", ")}`);
 
   for (const pattern of expected.matches) {

@@ -58,7 +58,7 @@ npm run eval
 - The knowledge base covers only the general terms of two insurance types. It knows nothing about prices, discounts, coverage limits or your own policy, and it is a snapshot from December 2026 that has to be updated by hand.
 - Vectors are stored in a JSON file and searched in memory, not in a vector database.
 - An answer that cites an article can still contain a sentence the article doesn't support. This is a learning project, not insurance or legal advice.
-- The backend exposes the RAG flow; chaining, routing and the agent are runnable examples that aren't served by the API yet.
+- The API also has an agent that answers questions about a policy (`policyId` on `/ask`), but the policies are made-up samples, and the mobile app doesn't use it yet. The chaining, routing and multi-turn agent examples aren't served by the API.
 - The model choice follows simple rules, so a tricky but short question still goes to the cheap model.
 - Single backend instance.
 - No user accounts. The rate limit slows abuse down but doesn't stop it: anyone who knows the backend's address can still ask questions.

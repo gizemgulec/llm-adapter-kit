@@ -7,7 +7,7 @@
 // run needs at least 3; running it repeatedly also hits the per-minute limits and shows up as "error".
 import "dotenv/config";
 import { AsyncLocalStorage } from "node:async_hooks";
-import { createRag } from "../server/rag.js";
+import { createServices } from "../server/rag.js";
 import { citedSources } from "../src/domain/llm/ragPipeline.js";
 import { cases, type EvalCase } from "./cases.js";
 import { checkAnswer } from "./check.js";
@@ -15,6 +15,8 @@ import { checkAnswer } from "./check.js";
 const CONCURRENCY = 4;
 // The free tier allows about 15 flash-lite requests per minute; a faster run would report errors.
 const START_INTERVAL_MS = 4_500;
+// A question about a policy takes 2 or 3 requests: one per turn of the agent.
+const POLICY_CASE_INTERVAL_MS = 3 * START_INTERVAL_MS;
 
 type Result = {
   id: string;
@@ -38,7 +40,20 @@ const print = console.log.bind(console);
 const caseLogs = new AsyncLocalStorage<string[]>();
 console.log = (...parts: unknown[]) => void caseLogs.getStore()?.push(parts.join(" "));
 
-const rag = createRag(apiKey);
+const { rag, policyAgent, policies } = createServices(apiKey);
+
+// The same path as the mobile app (/ask/stream).
+async function answerCase({ question, history, policyId }: EvalCase) {
+  if (policyId) {
+    const policy = await policies.get(policyId);
+    if (!policy) throw new Error(`Poliçe yok: ${policyId}`);
+    return policyAgent.ask(question, policy, history); // returns only the cited sources
+  }
+  const { answer: stream, sources } = await rag.askStream(question, history);
+  let answer = "";
+  for await (const chunk of stream) answer += chunk;
+  return { answer, sources };
+}
 
 async function runCase(testCase: EvalCase): Promise<Result> {
   const logs: string[] = [];
@@ -53,10 +68,7 @@ async function runCase(testCase: EvalCase): Promise<Result> {
 
   return caseLogs.run(logs, async () => {
     try {
-      // The same path as the mobile app (/ask/stream)
-      const { answer: stream, sources } = await rag.askStream(testCase.question, testCase.history);
-      let answer = "";
-      for await (const chunk of stream) answer += chunk;
+      const { answer, sources } = await answerCase(testCase);
 
       const problems = checkAnswer(testCase, {
         answer,
@@ -74,15 +86,15 @@ const ICONS = { pass: "✅", fail: "❌", error: "⚠️ " };
 const results: Result[] = [];
 const queue = [...selected];
 let nextStart = 0;
-async function waitForTurn() {
+async function waitForTurn(interval: number) {
   const wait = nextStart - performance.now();
-  nextStart = Math.max(nextStart, performance.now()) + START_INTERVAL_MS;
+  nextStart = Math.max(nextStart, performance.now()) + interval;
   if (wait > 0) await new Promise((resolve) => setTimeout(resolve, wait));
 }
 await Promise.all(
   Array.from({ length: CONCURRENCY }, async () => {
     for (let next = queue.shift(); next; next = queue.shift()) {
-      await waitForTurn();
+      await waitForTurn(next.policyId ? POLICY_CASE_INTERVAL_MS : START_INTERVAL_MS);
       const result = await runCase(next);
       results.push(result);
       print(`${ICONS[result.status]} ${result.id} (${result.seconds.toFixed(1)} sn)${result.usedFallback ? " [yedek model denendi]" : ""}`);

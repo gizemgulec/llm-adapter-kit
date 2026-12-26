@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { checkAnswer, type EvalAnswer } from "../eval/check.js";
 import { cases, type EvalCase } from "../eval/cases.js";
 import { readChunks } from "../src/domain/llm/knowledgeBase.js";
+import { JsonPolicyStore } from "../src/domain/llm/adapters/jsonPolicyStore.js";
 
 const expected: EvalCase = {
   id: "x",
@@ -42,11 +43,14 @@ describe("eval checkAnswer", () => {
 });
 
 describe("eval cases", () => {
-  it("have unique ids and name only documents that exist", () => {
+  it("have unique ids and name only documents and policies that exist", async () => {
     assert.equal(new Set(cases.map((testCase) => testCase.id)).size, cases.length);
-    const known = new Set(readChunks().map((chunk) => chunk.id));
-    for (const testCase of cases) {
-      for (const id of testCase.sources) assert.ok(known.has(id), `${testCase.id}: ${id}`);
+    const chunks = new Set(readChunks().map((chunk) => chunk.id));
+    const policies = new Set((await new JsonPolicyStore().list()).map((policy) => policy.id));
+    for (const { id: caseId, sources, policyId } of cases) {
+      if (policyId) assert.ok(policies.has(policyId), `${caseId}: ${policyId}`);
+      // A policy can be cited only when the question is asked about that policy.
+      for (const id of sources) assert.ok(chunks.has(id) || id === policyId, `${caseId}: ${id}`);
     }
   });
 });

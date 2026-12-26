@@ -90,6 +90,13 @@ describe("PolicyAgent", () => {
     await assert.rejects(ask([calls(search("Deprem?"))], failing), ProviderUnavailableError);
   });
 
+  it("reports each tool before it runs", async () => {
+    const provider = scriptedProvider("llm", [calls(myPolicy, search("Deprem?")), text(`Evet [${policy.id}].`)]);
+    const tools: string[] = [];
+    await new PolicyAgent(provider, recordingRetriever().retriever).ask("Soru?", policy, [], (name) => tools.push(name));
+    assert.deepEqual(tools, ["getMyPolicy", "searchTerms"]);
+  });
+
   it("sends the history, today's date and the cheap task", async () => {
     const provider = scriptedProvider("llm", [text("Bu konuda bilgim yok.")]);
     const history = [

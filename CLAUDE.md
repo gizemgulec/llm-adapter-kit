@@ -13,12 +13,12 @@ There are two separate npm projects: the root (backend + `src/` domain library) 
 Root (backend). There's no build step; everything runs through `tsx`. There's no linter.
 
 ```bash
-npx tsx server/index.ts   # backend proxy on :3000, or $PORT (POST /ask, POST /ask/stream, GET /health)
+npx tsx server/index.ts   # backend proxy on :3000, or $PORT (POST /ask, POST /ask/stream, GET /policies, GET /health)
 npx tsx src/main.ts       # CLI demo: runs four sample questions through RagPipeline
 npm run typecheck         # tsc --noEmit (mobile/ is excluded; strict, noUncheckedIndexedAccess, exactOptionalPropertyTypes)
 npm test                  # all unit tests (node:test via tsx)
 npm run ingest            # re-embeds changed texts in knowledge/ into knowledge/index.json (needs GEMINI_API_KEY)
-npm run eval              # asks the real pipeline the questions in eval/cases.ts (needs GEMINI_API_KEY, uses quota, ~3 min)
+npm run eval              # asks the real pipeline the questions in eval/cases.ts (needs GEMINI_API_KEY, uses quota, ~5 min)
 npm run eval -- takip -v  # only cases whose id contains "takip"; -v shows answers and logs
 npx tsx --test test/retry.test.ts                                     # one test file
 npx tsx --test --test-name-pattern="closes the provider" test/*.test.ts # tests whose name matches
@@ -30,7 +30,7 @@ Tests:
 - Tests live in `test/*.test.ts` and use `node:test` with `node:assert/strict`. There are no extra dependencies.
 - They make no network calls and need no API key. Fakes are in `test/helpers.ts`: `scriptedProvider`, `streamingProvider`, `httpError`, and `silenceLogs`.
 - Node 20 doesn't discover `.ts` test files on its own, so the files are passed explicitly (`test/*.test.ts`, expanded by the shell). A new test file must match that pattern.
-- The routes live in `server/app.ts` (`createApp(rag)`), separate from `server/rag.ts` (which wires the real providers) and `server/index.ts` (which listens), so `test/server.test.ts` can run the real app against a fake pipeline on a random port.
+- The routes live in `server/routes.ts` (`createApp(services)`), separate from `server/rag.ts` (`createServices`, which wires the real providers) and `server/index.ts` (which listens), so `test/server.test.ts` can run the real app against a fake pipeline and agent on a random port.
 
 Evals (`eval/`):
 - `cases.ts` holds questions with the documents that answer them and patterns the answer must (not) match. `check.ts` applies them; there is no LLM judge. Add a case whenever a wrong answer is found.
@@ -51,7 +51,7 @@ The backend address comes from `EXPO_PUBLIC_BACKEND_URL` in `mobile/.env.local` 
 
 ## Architecture
 
-Everything in `src/domain/llm/` depends only on the provider interfaces in `types.ts`: `LLMProvider` (`complete(CompletionInput) → CompletionResult`) and `EmbeddingProvider` (`embed(text) → number[]`). Higher layers never import a concrete provider; concrete adapters are wired together only in `server/rag.ts` and `src/main.ts`. Route handlers and validation live in `server/app.ts`.
+Everything in `src/domain/llm/` depends only on the provider interfaces in `types.ts`: `LLMProvider` (`complete(CompletionInput) → CompletionResult`) and `EmbeddingProvider` (`embed(text) → number[]`). Higher layers never import a concrete provider; concrete adapters are wired together only in `server/rag.ts` and `src/main.ts`. Route handlers and validation live in `server/routes.ts`.
 
 `types.ts` also defines provider-neutral tool calling: `CompletionInput.tools` (`ToolDefinition` with a JSON Schema `parameters`), `CompletionResult.toolCalls`, and a `Message` union with `user`, `assistant` (optionally carrying `toolCalls`) and `tool` (a tool result) roles. Adapters translate these to the provider format. `ToolCall.providerMetadata` is opaque round-trip data (Gemini's `thoughtSignature`); keep it on the assistant message, or Gemini rejects the next request.
 
@@ -105,7 +105,7 @@ Everything in `src/domain/llm/` depends only on the provider interfaces in `type
   - `utils/`: plain functions without React. Shared values are in `types.ts`, `limits.ts` and `colors.ts`.
 - **Conversation history** (stateless server):
   - The client keeps the conversation and sends it with every question: `{ question, history?: [{ role: "user" | "assistant", content }] }`, oldest first, on both `/ask` and `/ask/stream`.
-  - The server validates it in `server/app.ts`: 400 on a malformed item or on content over `MAX_HISTORY_MESSAGE_LENGTH`. It drops empty turns, keeps the last `MAX_HISTORY_MESSAGES` (10), and starts on a user turn.
+  - The server validates it in `server/routes.ts`: 400 on a malformed item or on content over `MAX_HISTORY_MESSAGE_LENGTH`. It drops empty turns, keeps the last `MAX_HISTORY_MESSAGES` (10), and starts on a user turn.
   - `RagPipeline.ask/askStream(question, history)` puts `history` before the current prompt. Only the current question's prompt carries documents.
   - Retrieval for follow-ups (`findDocuments`): search with the question alone and, in parallel, together with the last 2 questions. The question's own documents (up to 8) are kept, and up to 3 from the second search are added.
     - The question alone isn't enough even when it finds documents: "Peki trafik sigortası?" after a question about alcohol finds 8 general articles, while the one about alcohol ranks 30th.
@@ -113,13 +113,16 @@ Everything in `src/domain/llm/` depends only on the provider interfaces in `type
     - If the question alone finds nothing, search with each of the last 3 questions prepended and use the newest one that finds documents. It looks further back because of cases like kasko → evcil hayvan (no docs) → "Ya alkollüysem?", where the topic is two questions back.
     - An LLM rewrite of the question was more accurate but added ~13s per follow-up.
   - The mobile app sends only completed exchanges (a failed answer and its question are left out) and keeps the last 10 messages. "Yeni sohbet" clears the conversation.
-- **Access limits** (`createApp(rag, { allowedOrigins, maxQuestionsPerMinute })` in `server/app.ts`):
+- **Access limits** (`createApp(services, { allowedOrigins, maxQuestionsPerMinute })` in `server/routes.ts`):
   - Each IP address may ask `MAX_QUESTIONS_PER_MINUTE` (10) questions, over `/ask` and `/ask/stream` together (`express-rate-limit`). Beyond that the server returns 429 with a Turkish message, which the mobile app shows. Rejected and invalid requests count too; `/health` isn't limited.
   - Counts are in memory: they reset on restart and aren't shared between server instances.
   - The server doesn't trust `X-Forwarded-For`. Behind a hosting provider's proxy, every user would share one limit, so set Express's `trust proxy` to that provider's proxy count when deploying. Never set it to `true`: clients could then fake their address.
   - CORS allows no web page unless it is listed in `ALLOWED_ORIGINS` (comma-separated, root `.env`). The native app isn't affected, but running it in a browser (`npx expo start --web`) needs `http://localhost:8081` there.
   - Neither identifies users: there is no login, so anyone who knows the address can still ask up to the limit.
-- **Policy agent** (`policyAgent.ts`; not wired into the server yet): answers questions about the user's own policy. The model chooses between two tools: `getMyPolicy` and `searchTerms` (the `Retriever`, 5 documents per search).
+- **Policy agent** (`policyAgent.ts`; the server uses it, the mobile app doesn't yet): answers questions about the user's own policy. The model chooses between two tools: `getMyPolicy` and `searchTerms` (the `Retriever`, 5 documents per search).
+  - **API**: `GET /policies` lists `{ id, title }`. A question with `policyId` (on `/ask` and `/ask/stream`) goes to the agent, one without it to `RagPipeline`. An unknown `policyId` is a 400.
+    - On `/ask/stream` the agent sends `status` events ("Poliçene bakılıyor…", from `TOOL_STATUS` in `server/routes.ts`) while it looks things up, then the whole answer as one `delta`, because the tool loop doesn't stream.
+    - Eval cases with a `policyId` run through the agent.
   - Policies come from a `PolicyStore` (`policyStore.ts`: `list()`, `get(id)`). The only implementation, `JsonPolicyStore`, reads the made-up policies in `data/sample-policies.json`; there is no login or real data. For a real source, write another `PolicyStore`.
   - The caller passes the policy to `ask(question, policy, history)`, and `getMyPolicy` takes no arguments, so the model can't ask for another one.
   - The policy is a citable source like an article (`[police-ornek-kasko]`). As in `RagPipeline`, only documents looked up for this question can be cited, and an answer citing none becomes `DONT_KNOW_ANSWER`.
@@ -137,7 +140,7 @@ Everything in `src/domain/llm/` depends only on the provider interfaces in `type
 - ESM with `module: nodenext`: relative imports must use the `.js` extension, even for `.ts` files. `verbatimModuleSyntax` is on, so type-only imports must use `import type`.
 - File names start with a lowercase letter (`ragPipeline.ts`), even when the file holds a class. Only React components (`.tsx`) start with an uppercase letter.
 - Code comments are in English. All user-facing strings, LLM prompts, error messages, and log lines are in **Turkish**. Keep new ones in Turkish.
-- `server/app.ts` validates `question` (must be a string, non-empty after trimming, at most `MAX_QUESTION_LENGTH` = 1000 characters). `mobile/src/limits.ts` duplicates `MAX_QUESTION_LENGTH` and `MAX_HISTORY_MESSAGES`; keep them in sync.
+- `server/routes.ts` validates `question` (must be a string, non-empty after trimming, at most `MAX_QUESTION_LENGTH` = 1000 characters). `mobile/src/limits.ts` duplicates `MAX_QUESTION_LENGTH` and `MAX_HISTORY_MESSAGES`; keep them in sync.
 - This is a learning and portfolio project. Keep changes incremental and targeted, not large rewrites.
 - Don't add claims to the README or docs that the code doesn't support (e.g. fine-tuning/LoRA, on-device AI, native bridges, none of which exist).
 - Gemini model names change often. If a model name errors, look up the current name instead of guessing.
