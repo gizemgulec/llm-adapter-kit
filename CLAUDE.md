@@ -93,9 +93,14 @@ Everything in `src/domain/llm/` depends only on the provider interfaces in `type
   - **Only cited sources are shown.** `citedSources(answer, docs)` in `RagPipeline.ts` keeps the retrieved docs whose id appears in the answer as a whole token (`[kasko-a-6]`, `[Kaynak: kasko-a-6]`, `[a, b]`).
     - `ask()` applies it. `askStream()` returns all retrieved docs, and the server applies it once the stream ends.
     - An answer that cites nothing ("Bu konuda bilgim yok") shows no sources. Showing none is better than showing a wrong one.
-    - The mobile app hides the citation tags when it renders an answer (`displayAnswer` in `mobile/answerText.ts`). The message keeps the original text, so history still carries the citations. It recognizes only ids that contain a hyphen, so give new docs hyphenated ASCII ids.
-    - Parts of the same article share a title, and the app shows them under one heading (`groupSources` in `mobile/groupSources.ts`).
+    - The mobile app hides the citation tags when it renders an answer (`displayAnswer` in `mobile/src/utils/answerText.ts`). The message keeps the original text, so history still carries the citations. It recognizes only ids that contain a hyphen, so give new docs hyphenated ASCII ids.
+    - Parts of the same article share a title, and the app shows them under one heading (`groupSources` in `mobile/src/utils/groupSources.ts`).
     - In testing, the model cited its document in every answer where a document was retrieved.
+- **Mobile app** (`mobile/`): `App.tsx` only puts the screen together. Add new code to the matching place in `mobile/src/`, with each component's styles in its own file:
+  - `components/`: the screen's parts. `MessageList` also controls the automatic scrolling.
+  - `hooks/useChat.ts`: the conversation, the question being typed, and its validation.
+  - `api/askStream.ts`: the request to the backend, reading the stream, and the timeout.
+  - `utils/`: plain functions without React. Shared values are in `types.ts`, `limits.ts` and `colors.ts`.
 - **Conversation history** (stateless server):
   - The client keeps the conversation and sends it with every question: `{ question, history?: [{ role: "user" | "assistant", content }] }`, oldest first, on both `/ask` and `/ask/stream`.
   - The server validates it in `server/app.ts`: 400 on a malformed item or on content over `MAX_HISTORY_MESSAGE_LENGTH`. It drops empty turns, keeps the last `MAX_HISTORY_MESSAGES` (10), and starts on a user turn.
@@ -123,8 +128,8 @@ Everything in `src/domain/llm/` depends only on the provider interfaces in `type
 
 - ESM with `module: nodenext`: relative imports must use the `.js` extension, even for `.ts` files. `verbatimModuleSyntax` is on, so type-only imports must use `import type`.
 - Code comments are in English. All user-facing strings, LLM prompts, error messages, and log lines are in **Turkish**. Keep new ones in Turkish.
-- `server/app.ts` validates `question` (must be a string, non-empty after trimming, at most `MAX_QUESTION_LENGTH` = 1000 characters). `mobile/App.tsx` duplicates `MAX_QUESTION_LENGTH` and `MAX_HISTORY_MESSAGES`; keep them in sync.
+- `server/app.ts` validates `question` (must be a string, non-empty after trimming, at most `MAX_QUESTION_LENGTH` = 1000 characters). `mobile/src/limits.ts` duplicates `MAX_QUESTION_LENGTH` and `MAX_HISTORY_MESSAGES`; keep them in sync.
 - This is a learning and portfolio project. Keep changes incremental and targeted, not large rewrites.
 - Don't add claims to the README or docs that the code doesn't support (e.g. fine-tuning/LoRA, on-device AI, native bridges, none of which exist).
 - Gemini model names change often. If a model name errors, look up the current name instead of guessing.
-- `mobile/AGENTS.md` holds Expo guidance: Expo APIs change every SDK release, so check the versioned docs for the installed `expo` major (currently 57) rather than relying on memory, and never hand-edit `ios/`/`android/`. Its Expo Router notes don't apply yet: the app is a single `App.tsx` with no `src/app/` directory.
+- `mobile/AGENTS.md` holds Expo guidance: Expo APIs change every SDK release, so check the versioned docs for the installed `expo` major (currently 57) rather than relying on memory, and never hand-edit `ios/`/`android/`. Its Expo Router notes don't apply yet: the app has one screen, `App.tsx`, and no `src/app/` directory.
