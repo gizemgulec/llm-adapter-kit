@@ -9,8 +9,8 @@ import { collect, scriptedProvider, silenceLogs } from "./helpers.js";
 silenceLogs();
 
 function setup() {
-  const cheap = scriptedProvider("cheap", [{ text: "cheap", model: "c" }]);
-  const reasoning = scriptedProvider("reasoning", [{ text: "reasoning", model: "r" }]);
+  const cheap = scriptedProvider("cheap", [{ text: "cheap" }]);
+  const reasoning = scriptedProvider("reasoning", [{ text: "reasoning" }]);
   return { cheap, reasoning, router: new TaskRouter({ cheap, reasoning }) };
 }
 

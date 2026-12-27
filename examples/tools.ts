@@ -7,7 +7,7 @@ const fakePolicyDB: Record<string, { endDate: string; type: string }> = {
 };
 
 // A tool the AI can use to retrieve information by policy number.
-export function getPolicyInfo(policyNumber: string): string {
+function getPolicyInfo(policyNumber: string): string {
   const policy = fakePolicyDB[policyNumber];
   if (!policy) {
     return `${policyNumber} numaralı poliçe bulunamadı.`;
@@ -21,7 +21,7 @@ const fakeContactDB: Record<string, string> = {
   "67890": "Örnek Müşteri 2 - 0500 000 00 02",
 };
 
-export function getContactInfo(policyNumber: string): string {
+function getContactInfo(policyNumber: string): string {
   const contact = fakeContactDB[policyNumber];
   if (!contact) {
     return `${policyNumber} numaralı poliçe için iletişim bilgisi bulunamadı.`;

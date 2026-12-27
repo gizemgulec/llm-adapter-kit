@@ -17,8 +17,8 @@ describe("FallbackProvider", () => {
 
   describe("complete", () => {
     it("uses the first provider when it succeeds", async () => {
-      const first = scriptedProvider("first", [{ text: "birinci", model: "a" }]);
-      const second = scriptedProvider("second", [{ text: "ikinci", model: "b" }]);
+      const first = scriptedProvider("first", [{ text: "birinci" }]);
+      const second = scriptedProvider("second", [{ text: "ikinci" }]);
       const result = await new FallbackProvider([first, second]).complete(input);
       assert.equal(result.text, "birinci");
       assert.equal(second.inputs.length, 0);
@@ -26,7 +26,7 @@ describe("FallbackProvider", () => {
 
     it("falls back to the next provider when one fails", async () => {
       const first = scriptedProvider("first", [permanent()]);
-      const second = scriptedProvider("second", [{ text: "ikinci", model: "b" }]);
+      const second = scriptedProvider("second", [{ text: "ikinci" }]);
       const result = await new FallbackProvider([first, second]).complete(input);
       assert.equal(result.text, "ikinci");
     });

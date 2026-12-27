@@ -6,7 +6,7 @@ import type { EmbeddingProvider } from "./ports/embeddingProvider.js";
 // answer the question. No threshold separates the two: measured with gemini-embedding-001 on 38
 // questions, the right document scored 0.675–0.79 (one outlier at 0.638), while questions the texts
 // don't answer reached 0.705. Re-measure when the documents or the embedding model change.
-export const MIN_RELEVANCE_SCORE = 0.67;
+const MIN_RELEVANCE_SCORE = 0.67;
 // In the same measurement the right document was among the first 2 for 25 of 27 questions, but some
 // everyday questions are far from the legal wording: for "Trafik sigortası kendi aracımın hasarını
 // öder mi?" the article that answers it ranks 7th.

@@ -3,7 +3,7 @@
 import type { KnowledgeChunk } from "./documents.js";
 
 // Long articles cover many topics, which blurs their embedding; very short parts lose context.
-export const MAX_CHUNK_LENGTH = 1000;
+const MAX_CHUNK_LENGTH = 1000;
 
 // The file has a "# Title", notes about the source (not indexed), and one "## A.5 Heading" per article.
 export function chunkMarkdown(prefix: string, markdown: string, maxLength = MAX_CHUNK_LENGTH): KnowledgeChunk[] {

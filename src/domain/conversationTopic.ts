@@ -4,7 +4,7 @@
 // article wrong. So the other insurance's articles aren't searched at all.
 import type { ChatTurn } from "./chatTurn.js";
 
-export type Insurance = "kasko" | "trafik";
+type Insurance = "kasko" | "trafik";
 
 // Words that name an insurance or refer to both ("Hangisi daha hızlı öder?", "Aradaki fark ne?", "Peki diğeri?").
 // Deliberately broad, e.g. "trafik kazası" counts too: a match only means that everything is searched.

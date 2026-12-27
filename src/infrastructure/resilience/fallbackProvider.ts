@@ -6,7 +6,7 @@ import { ProviderTimeoutError, ProviderUnavailableError, StreamInterruptedError,
 // Time limit for one provider call. For streams, it applies to the first chunk and to every gap
 // between chunks, not to the whole answer, so a long answer that keeps arriving isn't cut off.
 // Gemini usually answers in 2–10s, but took up to ~36s in testing and sometimes hung entirely.
-export const LLM_TIMEOUT_MS = 30_000;
+const LLM_TIMEOUT_MS = 30_000;
 
 // Moves to the next provider if the primary provider still fails after retries.
 export class FallbackProvider implements LLMProvider {

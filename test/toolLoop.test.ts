@@ -14,8 +14,8 @@ describe("runToolLoop", () => {
     // providerMetadata (Gemini's thought signature) must survive the round trip
     const call = { id: "call-1", name: "lookUp", args: { query: "bitiş" }, providerMetadata: "sig" };
     const provider = scriptedProvider("llm", [
-      { text: "", model: "m", toolCalls: [call] },
-      { text: " 15 Mart'ta bitiyor. ", model: "m" },
+      { text: "", toolCalls: [call] },
+      { text: " 15 Mart'ta bitiyor. " },
     ]);
 
     assert.equal(await runToolLoop(provider, input, async ({ args }) => `sonuç: ${args["query"]}`), "15 Mart'ta bitiyor.");
@@ -28,13 +28,13 @@ describe("runToolLoop", () => {
   });
 
   it("answers directly when the model calls no tool", async () => {
-    const provider = scriptedProvider("llm", [{ text: "Merhaba!", model: "m" }]);
+    const provider = scriptedProvider("llm", [{ text: "Merhaba!" }]);
     assert.equal(await runToolLoop(provider, input, () => assert.fail("no tool was called")), "Merhaba!");
     assert.equal(provider.inputs.length, 1);
   });
 
   it("gives up when the model keeps calling tools", async () => {
-    const provider = scriptedProvider("llm", [{ text: "", model: "m", toolCalls: [{ name: "lookUp", args: {} }] }]);
+    const provider = scriptedProvider("llm", [{ text: "", toolCalls: [{ name: "lookUp", args: {} }] }]);
     await assert.rejects(runToolLoop(provider, input, () => ""), ToolLoopLimitError);
     assert.equal(provider.inputs.length, MAX_TURNS);
   });

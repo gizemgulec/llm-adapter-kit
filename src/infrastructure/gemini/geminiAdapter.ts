@@ -40,7 +40,6 @@ export class GeminiAdapter implements LLMProvider {
 
     return {
       text,
-      model: this.model,
       ...(toolCalls.length > 0 ? { toolCalls } : {}),
     };
   }

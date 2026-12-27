@@ -6,7 +6,7 @@ export class MockAdapter implements LLMProvider {
   readonly name = "mock";
 
   async complete(input: CompletionInput): Promise<CompletionResult> {
-    return { text: mockAnswer(input), model: this.name };
+    return { text: mockAnswer(input) };
   }
 
   async *stream(input: CompletionInput): AsyncIterable<string> {

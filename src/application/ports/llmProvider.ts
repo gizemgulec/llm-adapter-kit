@@ -38,7 +38,6 @@ export interface CompletionInput {
 // Output of a completion request
 export interface CompletionResult {
   text: string;
-  model: string;
   // Present only when the model asked to call one or more tools.
   toolCalls?: ToolCall[];
 }

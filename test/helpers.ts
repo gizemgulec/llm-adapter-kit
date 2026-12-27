@@ -86,7 +86,7 @@ export function streamingProvider(
     async complete() {
       calls++;
       if (options.failBeforeFirst) throw options.failBeforeFirst;
-      return { text: chunks.join(""), model: name };
+      return { text: chunks.join("") };
     },
     async *stream() {
       calls++;
