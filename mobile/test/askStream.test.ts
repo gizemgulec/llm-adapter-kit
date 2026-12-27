@@ -101,8 +101,34 @@ describe("askStream", () => {
   });
 
   it("throws the status when the error response isn't JSON", async () => {
-    fakeFetch = async () => new Response("<html>", { status: 502 });
-    await assert.rejects(ask().done, { message: "Sunucu hatası: 502" });
+    fakeFetch = async () => new Response("<html>", { status: 500 });
+    await assert.rejects(ask().done, { message: "Sunucu hatası: 500" });
+  });
+
+  describe("when the server is waking up (502)", () => {
+    // Answers the requests with these responses in turn, and skips the wait between them.
+    async function askWhile(...responses: Response[]) {
+      mock.timers.enable({ apis: ["setTimeout"] });
+      let calls = 0;
+      fakeFetch = async () => responses[calls++]!;
+      const { received, done } = ask();
+      const result = done.then(() => "", (err: Error) => err.message);
+      await new Promise((resolve) => setImmediate(resolve));
+      assert.equal(calls, 1, "waits before asking again");
+      mock.timers.tick(2_000);
+      return { error: await result, text: received.text, calls };
+    }
+    const asleep = () => new Response("<html>", { status: 502 });
+
+    it("asks again after 2 seconds", async () => {
+      const answer = streaming([line({ type: "delta", text: "Evet" }) + line({ type: "done" })]);
+      assert.deepEqual(await askWhile(asleep(), answer), { error: "", text: "Evet", calls: 2 });
+    });
+
+    it("asks again only once", async () => {
+      const result = await askWhile(asleep(), asleep());
+      assert.deepEqual(result, { error: "Sunucu hatası: 502", text: "", calls: 2 });
+    });
   });
 
   it("throws the message of an error event, after the text that arrived", async () => {

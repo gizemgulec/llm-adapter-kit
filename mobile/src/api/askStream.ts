@@ -1,7 +1,5 @@
-// expo/fetch supports reading the response body as a stream; React Native's built-in fetch does not.
-import { fetch } from "expo/fetch";
 import type { ChatTurn, Source } from "../types";
-import { BACKEND_URL } from "./backend";
+import { fetchFromBackend } from "./fetchFromBackend";
 
 // Give up if the server sends nothing for this long. The server's own limits (10s for embeddings,
 // 30s for the model) end a request sooner, so this mostly catches an unreachable server.
@@ -72,7 +70,7 @@ export async function askStream(
   restartTimer();
 
   try {
-    const res = await fetch(`${BACKEND_URL}/ask/stream`, {
+    const res = await fetchFromBackend("/ask/stream", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ question, history, policyId }),

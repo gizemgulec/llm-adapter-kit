@@ -1,9 +1,9 @@
 // server/routes.ts
 // The Express app, separate from index.ts (which wires real providers and listens on a port),
 // so the routes can be tested with a fake pipeline.
-import express from "express";
+import express, { type Request } from "express";
 import cors from "cors";
-import { rateLimit } from "express-rate-limit";
+import { ipKeyGenerator, rateLimit } from "express-rate-limit";
 import { citedSources, type RagPipeline } from "../src/domain/llm/ragPipeline.js";
 import type { PolicyAgent } from "../src/domain/llm/policyAgent.js";
 import type { Policy, PolicyStore } from "../src/domain/llm/policyStore.js";
@@ -21,12 +21,21 @@ export const UNAVAILABLE_MESSAGE = "Şu anda cevap veremiyorum. Lütfen biraz so
 // Every question spends Gemini quota, which all users share.
 export const MAX_QUESTIONS_PER_MINUTE = 10;
 export const RATE_LIMIT_MESSAGE = "Çok fazla soru sordunuz. Lütfen bir dakika bekleyip tekrar deneyin.";
+// Questions everyone together may ask per day. The limit per address doesn't stop someone with many addresses,
+// or one who asks slowly all day, from spending the whole Gemini quota.
+export const MAX_QUESTIONS_PER_DAY = 200;
+export const DAILY_LIMIT_MESSAGE = "Bugünlük soru sınırına ulaşıldı. Lütfen yarın tekrar deneyin.";
 
 export type AppOptions = {
   // Web pages allowed to call the server from a browser. None by default: the mobile app isn't a
   // browser, so CORS doesn't apply to it.
   allowedOrigins?: string[];
   maxQuestionsPerMinute?: number;
+  maxQuestionsPerDay?: number;
+  // The header in which the hosting provider's proxy passes on the user's address, e.g. "x-real-ip". Behind a
+  // proxy, all users would otherwise share one limit. Set it only when that proxy overwrites the header:
+  // anywhere else, a client could write a new address into it for every question.
+  clientIpHeader?: string | undefined;
 };
 
 // The parts of the domain layer the routes use.
@@ -101,8 +110,15 @@ function parseQuestion(question: unknown): { question: string } | { error: strin
 
 export function createApp(
   { rag, policyAgent, policies }: AppServices,
-  { allowedOrigins = [], maxQuestionsPerMinute = MAX_QUESTIONS_PER_MINUTE }: AppOptions = {}
+  {
+    allowedOrigins = [],
+    maxQuestionsPerMinute = MAX_QUESTIONS_PER_MINUTE,
+    maxQuestionsPerDay = MAX_QUESTIONS_PER_DAY,
+    clientIpHeader,
+  }: AppOptions = {}
 ) {
+  const clientAddress = (req: Request) =>
+    ipKeyGenerator((clientIpHeader && req.get(clientIpHeader)) || (req.ip ?? "unknown"));
   const app = express();
 
   // --- Middleware ---
@@ -115,9 +131,19 @@ export function createApp(
     rateLimit({
       windowMs: 60_000,
       limit: maxQuestionsPerMinute,
+      keyGenerator: clientAddress,
       standardHeaders: "draft-8",
       legacyHeaders: false,
       message: { error: RATE_LIMIT_MESSAGE },
+    }),
+    // Second, so questions already rejected above don't use up everyone's daily limit.
+    rateLimit({
+      windowMs: 24 * 60 * 60_000,
+      limit: maxQuestionsPerDay,
+      keyGenerator: () => "everyone",
+      standardHeaders: false,
+      legacyHeaders: false,
+      message: { error: DAILY_LIMIT_MESSAGE },
     })
   );
   app.use(express.json());  // Automatically parse incoming JSON requests

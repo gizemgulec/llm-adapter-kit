@@ -17,7 +17,8 @@ const allowedOrigins = (process.env.ALLOWED_ORIGINS ?? "")
   .filter(Boolean);
 
 // --- Start the server ---
+// CLIENT_IP_HEADER: only behind a hosting provider's proxy, e.g. x-real-ip on Railway (see AppOptions).
 const PORT = Number(process.env.PORT) || 3000;
-createApp(services, { allowedOrigins }).listen(PORT, () => {
+createApp(services, { allowedOrigins, clientIpHeader: process.env.CLIENT_IP_HEADER }).listen(PORT, () => {
   console.log(`✅ Backend proxy çalışıyor: http://localhost:${PORT}`);
 });
