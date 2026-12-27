@@ -1,6 +1,7 @@
 // src/domain/llm/ragPipeline.ts
 import type { ChatTurn, CompletionInput, LLMProvider, TaskType } from "./types.js";
 import type { Retriever, RetrievedDocument } from "./retriever.js";
+import { answerFormatFor, correctLabel } from "./answerFormat.js";
 
 // Shown when the documents don't answer the question.
 export const DONT_KNOW_ANSWER = "Bu konuda bilgim yok.";
@@ -43,18 +44,19 @@ export async function* onlyGrounded(
   let held = "";
   let grounded = false;
   for await (const text of answer) {
-    if (grounded) {
-      yield text;
-      continue;
-    }
     held += text;
     // Only up to the last "]": a chunk can end inside an id, and "kasko-a-1" is also the start of "kasko-a-1-2".
-    if (citedSources(held.slice(0, held.lastIndexOf("]") + 1), sources).length > 0) {
-      grounded = true;
-      yield held;
-    }
+    grounded ||= citedSources(held.slice(0, held.lastIndexOf("]") + 1), sources).length > 0;
+    if (!grounded) continue;
+    // The headline is the last line. Later lines are held back until complete, so its label can be corrected.
+    const lineStart = held.lastIndexOf("\n");
+    const ready = lineStart === -1 ? held : held.slice(0, lineStart);
+    if (ready) yield ready;
+    held = held.slice(ready.length);
   }
-  if (!grounded) {
+  if (grounded) {
+    if (held) yield correctLabel(held);
+  } else {
     console.log("[Kaynaksız cevap gösterilmedi]:", held.trim());
     yield DONT_KNOW_ANSWER;
   }
@@ -159,6 +161,8 @@ export class RagPipeline {
       // A real id as the example: with a placeholder like [kaynak-id], the model copied its wording.
       `Her iddianın sonunda, dayandığı kaynağın kimliğini köşeli parantez içinde aynen yaz, ` +
       `örneğin [${docs[0]?.id}]. Paranteze madde veya bent numarası ekleme. ` +
+      // Without the list, the model turned item "4.5" of kasko-a-4-1 into [kasko-a-4-5], which is no document.
+      `Yalnızca şu kimlikleri kullanabilirsin: ${docs.map((doc) => doc.id).join(", ")}. ` +
       `Eğer bilgiler soruyu yanıtlamaya yetmiyorsa, kaynak yazmadan sadece "Bu konuda bilgim yok." de.\n\n` +
       `BİLGİLER:\n${context}\n\n` +
       `SORU: ${question}`;
@@ -172,7 +176,7 @@ export class RagPipeline {
           "farklıdır: birinin kuralını diğeri için kullanma. Yalnızca sorulan sigortayı anlat; soru " +
           "hangisi olduğunu söylemiyorsa konuşmada geçeni esas al. " +
           "Soru önceki konuşmanın devamıysa, orada konuşulan duruma göre cevap ver. " +
-          "Önce soruya doğrudan cevap ver, sonra kısaca açıkla. Kısa ve sade yaz.",
+          answerFormatFor(question, history),
         // Earlier turns let the model understand the follow-up. Only the current question carries
         // documents; earlier answers already contain what was taken from theirs.
         messages: [...history, { role: "user", content: prompt }],

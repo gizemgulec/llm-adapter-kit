@@ -10,10 +10,11 @@ const expected: EvalCase = {
   question: "?",
   sources: ["kasko-a", "kasko-b"],
   product: "kasko",
+  verdict: ["OLUMLU"],
   matches: [/evet/i],
   rejects: [/bilgim yok/i],
 };
-const good: EvalAnswer = { answer: "Evet.", retrieved: ["kasko-a", "trafik-a"], cited: ["kasko-a"] };
+const good: EvalAnswer = { answer: "OLUMLU: Evet", retrieved: ["kasko-a", "trafik-a"], cited: ["kasko-a"] };
 
 describe("eval checkAnswer", () => {
   it("accepts a correct answer that cites one of the expected sources", () => {
@@ -24,8 +25,10 @@ describe("eval checkAnswer", () => {
     ["that no expected document was retrieved", { retrieved: ["trafik-a"] }, /belge bulunamadı/],
     ["a missing citation", { cited: [] }, /kaynak: beklenen/],
     ["a citation about the other insurance", { cited: ["kasko-a", "trafik-a"] }, /başka sigortanın kaynağı: trafik-a/],
-    ["a missing fact", { answer: "Belki" }, /cevapta yok/],
-    ["a rejected phrase", { answer: "Evet ama bilgim yok" }, /cevapta olmamalı/],
+    ["a missing label", { answer: "Evet" }, /etiket yok/],
+    ["a wrong label", { answer: "OLUMSUZ: Evet" }, /etiket: beklenen OLUMLU, gelen OLUMSUZ/],
+    ["a missing fact", { answer: "OLUMLU: Belki" }, /cevapta yok/],
+    ["a rejected phrase", { answer: "OLUMLU: Evet ama bilgim yok" }, /cevapta olmamalı/],
   ];
   for (const [label, change, problem] of wrong) {
     it(`reports ${label}`, () => {

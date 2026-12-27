@@ -3,6 +3,7 @@ import type { ChatTurn, LLMProvider, ToolCall, ToolDefinition } from "./types.js
 import type { RetrievedDocument, Retriever } from "./retriever.js";
 import type { Policy } from "./policyStore.js";
 import { DONT_KNOW_ANSWER, citedSources, formatDocuments } from "./ragPipeline.js";
+import { answerFormatFor, correctLabel } from "./answerFormat.js";
 import { runToolLoop, ToolLoopLimitError } from "./toolLoop.js";
 
 // Fewer than RagPipeline's MAX_DOCUMENTS: the model writes a focused query and can search again.
@@ -79,7 +80,7 @@ export class PolicyAgent {
       answer = await runToolLoop(
         this.provider,
         {
-          system: this.systemPrompt(policy),
+          system: this.systemPrompt(policy, question, history),
           messages: [...history, { role: "user", content: question }],
           tools: policyTools,
           // The stronger model allows few requests on the free tier, and one question needs several.
@@ -99,10 +100,10 @@ export class PolicyAgent {
       console.log("[Kaynaksız cevap gösterilmedi]:", answer);
       return { answer: DONT_KNOW_ANSWER, sources: [] };
     }
-    return { answer, sources };
+    return { answer: correctLabel(answer), sources };
   }
 
-  private systemPrompt(policy: Policy): string {
+  private systemPrompt(policy: Policy, question: string, history: ChatTurn[]): string {
     const date = this.today().toLocaleDateString("tr-TR", { dateStyle: "long", timeZone: "Europe/Istanbul" });
     return (
       `Sen bir sigorta destek asistanısın. Bugünün tarihi: ${date}. ` +
@@ -118,7 +119,7 @@ export class PolicyAgent {
       "Her iddianın sonunda, dayandığı kaynağın kimliğini köşeli parantez içinde aynen yaz, " +
       `örneğin [${policy.id}]. Paranteze madde veya bent numarası ekleme. ` +
       'Bilgiler soruyu yanıtlamaya yetmiyorsa, kaynak yazmadan sadece "Bu konuda bilgim yok." de. ' +
-      "Önce soruya doğrudan cevap ver, sonra kısaca açıkla. Kısa ve sade yaz."
+      answerFormatFor(question, history)
     );
   }
 }

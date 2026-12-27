@@ -1,5 +1,6 @@
 // eval/check.ts — compares one answer with its case. Plain rules, no LLM judge: free and repeatable.
 import type { EvalCase } from "./cases.js";
+import { verdictOf } from "../src/domain/llm/answerFormat.js";
 
 export interface EvalAnswer {
   answer: string;
@@ -25,6 +26,13 @@ export function checkAnswer(expected: EvalCase, actual: EvalAnswer): string[] {
     ? cited.filter((id) => !id.startsWith(`${product}-`) && !id.startsWith("police-"))
     : [];
   if (otherProduct.length > 0) problems.push(`başka sigortanın kaynağı: ${otherProduct.join(", ")}`);
+
+  // The app shows the label as an icon, so a wrong one misleads the user even if the text is right.
+  const verdict = verdictOf(answer);
+  if (sources.length > 0 && !verdict) problems.push("cevabın başında etiket yok");
+  if (expected.verdict && verdict && !expected.verdict.includes(verdict)) {
+    problems.push(`etiket: beklenen ${expected.verdict.join(" / ")}, gelen ${verdict}`);
+  }
 
   for (const pattern of expected.matches) {
     if (!pattern.test(answer)) problems.push(`cevapta yok: ${pattern}`);
