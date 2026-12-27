@@ -6,7 +6,8 @@ import { createServices } from "./rag.js";
 
 const apiKey = process.env.GEMINI_API_KEY;
 if (!apiKey) {
-  throw new Error(".env dosyasında GEMINI_API_KEY bulunamadı.");
+  console.error("❌ GEMINI_API_KEY bulunamadı. .env.example dosyasını .env olarak kopyalayıp anahtarını yaz (barındırma hizmetinde ortam değişkeni olarak ekle).");
+  process.exit(1);
 }
 const services = createServices(apiKey);
 
