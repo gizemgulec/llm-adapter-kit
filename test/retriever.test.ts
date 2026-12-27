@@ -4,6 +4,7 @@ import { Retriever } from "../src/domain/llm/retriever.js";
 import type { EmbeddedChunk } from "../src/domain/llm/documents.js";
 import { ProviderUnavailableError } from "../src/domain/llm/errors.js";
 import type { EmbeddingProvider } from "../src/domain/llm/embeddingProvider.js";
+import { ResilientEmbeddingProvider } from "../src/domain/llm/resilientEmbeddingProvider.js";
 import { httpError, silenceLogs } from "./helpers.js";
 
 silenceLogs();
@@ -59,10 +60,22 @@ describe("Retriever", () => {
     await new Retriever(embedder, documents).retrieve("soru");
     assert.deepEqual(calls, [{ text: "soru", purpose: "question" }]);
   });
+});
+
+describe("ResilientEmbeddingProvider", () => {
+  it("keeps the model's name, which identifies the vectors", () => {
+    assert.equal(new ResilientEmbeddingProvider(embedderReturning([1]).embedder).name, "fake");
+  });
+
+  it("retries a transient error", async () => {
+    const { embedder, calls } = embedderReturning([1, 0, 0], [httpError(503)]);
+    assert.deepEqual(await new ResilientEmbeddingProvider(embedder).embed("q", "question"), [1, 0, 0]);
+    assert.equal(calls.length, 2);
+  });
 
   it("throws ProviderUnavailableError when embedding fails, and works again afterwards", async () => {
-    const retriever = new Retriever(embedderReturning([1, 0, 0], [httpError(400)]).embedder, documents);
-    await assert.rejects(retriever.retrieve("q"), ProviderUnavailableError);
-    assert.deepEqual(ids(await retriever.retrieve("q")), ["cam"]);
+    const provider = new ResilientEmbeddingProvider(embedderReturning([1, 0, 0], [httpError(400)]).embedder);
+    await assert.rejects(provider.embed("q", "question"), ProviderUnavailableError);
+    assert.deepEqual(await provider.embed("q", "question"), [1, 0, 0]);
   });
 });

@@ -1,8 +1,7 @@
 import { keepFirstLabel } from "./answerFormat.js";
 import { DONT_KNOW_ANSWER, citedSources } from "./citations.js";
 import type { RetrievedDocument } from "./documents.js";
-import { ProviderUnavailableError, describeError } from "./errors.js";
-import { isRetryable } from "./retry.js";
+import { StreamInterruptedError, describeError } from "./errors.js";
 
 // Passes the answer on only once it has cited a retrieved document, and replaces it with
 // DONT_KNOW_ANSWER if it never does. An uncited answer isn't based on the documents: asked about the
@@ -55,8 +54,7 @@ export async function* restartIfCutOff(start: () => AsyncIterable<string>): Asyn
       yield text;
     }
   } catch (err) {
-    // ProviderUnavailableError: every provider was already tried, or the stream hung for the full time limit.
-    if (shown || err instanceof ProviderUnavailableError || !isRetryable(err)) throw err;
+    if (shown || !(err instanceof StreamInterruptedError)) throw err;
     console.log(`[Cevap yarıda kesildi, baştan deneniyor]: ${describeError(err)}`);
     yield* start();
   }

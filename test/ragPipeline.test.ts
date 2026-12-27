@@ -1,8 +1,8 @@
-import { onlyGrounded } from "../src/domain/llm/groundedAnswer.js";
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { ProviderTimeoutError } from "../src/domain/llm/errors.js";
+import { ProviderTimeoutError, StreamInterruptedError } from "../src/domain/llm/errors.js";
 import { DONT_KNOW_ANSWER, citedSources } from "../src/domain/llm/citations.js";
+import { onlyGrounded } from "../src/domain/llm/groundedAnswer.js";
 import { RagPipeline } from "../src/domain/llm/ragPipeline.js";
 import type { RetrieveOptions, Retriever } from "../src/domain/llm/retriever.js";
 import type { RetrievedDocument } from "../src/domain/llm/documents.js";
@@ -89,7 +89,7 @@ describe("RagPipeline", () => {
   });
 
   describe("an answer that is cut off", () => {
-    const cutOff = new Error("Incomplete JSON segment at the end");
+    const cutOff = new StreamInterruptedError(new Error("Incomplete JSON segment at the end"));
     // Each call streams the next script entry; an Error ends the stream at that point.
     function askWith(...answers: (string | Error)[][]) {
       let calls = 0;

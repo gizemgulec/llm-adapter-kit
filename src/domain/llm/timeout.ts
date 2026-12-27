@@ -1,4 +1,3 @@
-// src/domain/llm/timeout.ts
 import { ProviderTimeoutError } from "./errors.js";
 
 // Runs `fn` with a time limit. When the limit passes, it aborts `fn`'s signal (so a provider

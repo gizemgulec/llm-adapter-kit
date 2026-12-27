@@ -10,6 +10,7 @@ import { TaskRouter } from "../src/domain/llm/taskRouter.js";
 import { PolicyAgent } from "../src/domain/llm/policyAgent.js";
 import { JsonPolicyStore } from "../src/domain/llm/adapters/jsonPolicyStore.js";
 import { GeminiEmbeddingAdapter } from "../src/domain/llm/adapters/geminiEmbeddingAdapter.js";
+import { ResilientEmbeddingProvider } from "../src/domain/llm/resilientEmbeddingProvider.js";
 
 export function createServices(apiKey: string) {
   // Each task type has its own model, and the other model is its fallback.
@@ -21,7 +22,7 @@ export function createServices(apiKey: string) {
     cheap: new FallbackProvider([cheap, reasoning]),
     reasoning: new FallbackProvider([reasoning, cheap]),
   });
-  const embedder = new GeminiEmbeddingAdapter(apiKey);
+  const embedder = new ResilientEmbeddingProvider(new GeminiEmbeddingAdapter(apiKey));
   const retriever = new Retriever(embedder, loadKnowledge(embedder.name));
   return {
     rag: new RagPipeline(provider, retriever),

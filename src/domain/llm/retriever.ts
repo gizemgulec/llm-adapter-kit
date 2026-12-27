@@ -1,13 +1,6 @@
-// src/domain/llm/retriever.ts
-import type { EmbeddingProvider } from "./embeddingProvider.js";
-import type { EmbeddedChunk, RetrievedDocument } from "./documents.js";
 import { cosineSimilarity } from "./cosineSimilarity.js";
-import { ProviderUnavailableError, describeError } from "./errors.js";
-import { withRetry } from "./retry.js";
-import { withTimeout } from "./timeout.js";
-
-// Time limit for one embedding call. Embeddings are much faster than generating an answer.
-export const EMBEDDING_TIMEOUT_MS = 10_000;
+import type { EmbeddedChunk, RetrievedDocument } from "./documents.js";
+import type { EmbeddingProvider } from "./embeddingProvider.js";
 
 // Only filters out clearly unrelated questions; the model decides whether the documents really
 // answer the question. No threshold separates the two: measured with gemini-embedding-001 on 38
@@ -28,41 +21,21 @@ export interface RetrieveOptions {
 
 // Semantic search: embeds the question and returns the documents closest to it in meaning.
 export class Retriever {
-  private readonly timeoutMs: number;
-
   constructor(
     private readonly embedder: EmbeddingProvider,
-    private readonly documents: EmbeddedChunk[],
-    options: { timeoutMs?: number } = {}
-  ) {
-    this.timeoutMs = options.timeoutMs ?? EMBEDDING_TIMEOUT_MS;
-  }
+    private readonly documents: EmbeddedChunk[]
+  ) {}
 
   async retrieve(
     question: string,
     { topN = MAX_DOCUMENTS, minScore = MIN_RELEVANCE_SCORE, idPrefix = "" }: RetrieveOptions = {}
   ): Promise<RetrievedDocument[]> {
-    const questionVector = await this.embed(question);
+    const questionVector = await this.embedder.embed(question, "question");
     return this.documents
       .filter((doc) => doc.id.startsWith(idPrefix))
       .map(({ vector, ...doc }) => ({ ...doc, score: cosineSimilarity(questionVector, vector) }))
       .filter((doc) => doc.score >= minScore)
       .sort((a, b) => b.score - a.score)
       .slice(0, topN);
-  }
-
-  // Retries transient errors, but never falls back to another embedding model:
-  // its vectors wouldn't be comparable with the stored document vectors.
-  private async embed(text: string): Promise<number[]> {
-    try {
-      return await withRetry(() =>
-        withTimeout(this.timeoutMs, (signal) => this.embedder.embed(text, "question", signal))
-      );
-    } catch (err) {
-      throw new ProviderUnavailableError(
-        `Embedding servisi (${this.embedder.name}) başarısız oldu: ${describeError(err)}`,
-        err
-      );
-    }
   }
 }

@@ -4,7 +4,7 @@ import { withTimeout } from "../src/domain/llm/timeout.js";
 import { withRetry } from "../src/domain/llm/retry.js";
 import { ProviderTimeoutError, ProviderUnavailableError } from "../src/domain/llm/errors.js";
 import { FallbackProvider } from "../src/domain/llm/fallbackProvider.js";
-import { Retriever } from "../src/domain/llm/retriever.js";
+import { ResilientEmbeddingProvider } from "../src/domain/llm/resilientEmbeddingProvider.js";
 import type { LLMProvider } from "../src/domain/llm/llmProvider.js";
 import { collect, hangingProvider, scriptedProvider, silenceLogs, streamingProvider } from "./helpers.js";
 
@@ -123,10 +123,10 @@ describe("FallbackProvider timeouts", () => {
   });
 });
 
-describe("Retriever timeouts", () => {
+describe("ResilientEmbeddingProvider timeouts", () => {
   it("throws ProviderUnavailableError when embedding hangs, and cancels the request", async () => {
     const signals: (AbortSignal | undefined)[] = [];
-    const retriever = new Retriever(
+    const embedder = new ResilientEmbeddingProvider(
       {
         name: "hung",
         embed: (_text, _purpose, signal) => {
@@ -134,10 +134,9 @@ describe("Retriever timeouts", () => {
           return new Promise(() => {});
         },
       },
-      [],
       { timeoutMs: 20 }
     );
-    await assert.rejects(retriever.retrieve("q"), ProviderUnavailableError);
+    await assert.rejects(embedder.embed("q", "question"), ProviderUnavailableError);
     assert.equal(signals.length, 1); // a timeout isn't retried
     assert.ok(signals[0]?.aborted);
   });

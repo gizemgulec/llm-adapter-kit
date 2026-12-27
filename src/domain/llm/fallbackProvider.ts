@@ -1,7 +1,7 @@
 import type { LLMProvider, CompletionInput, CompletionResult } from "./llmProvider.js";
-import { withRetry } from "./retry.js";
+import { isRetryable, withRetry } from "./retry.js";
 import { withTimeout } from "./timeout.js";
-import { ProviderTimeoutError, ProviderUnavailableError, describeError } from "./errors.js";
+import { ProviderTimeoutError, ProviderUnavailableError, StreamInterruptedError, describeError } from "./errors.js";
 
 // Time limit for one provider call. For streams, it applies to the first chunk and to every gap
 // between chunks, not to the whole answer, so a long answer that keeps arriving isn't cut off.
@@ -42,7 +42,8 @@ export class FallbackProvider implements LLMProvider {
   }
 
   // Retry and fallback apply only until the first chunk arrives. After that, switching
-  // providers would repeat or mix text, so a mid-stream error is passed to the caller.
+  // providers would repeat or mix text, so a mid-stream error is passed to the caller:
+  // as StreamInterruptedError when asking again may help.
   async *stream(input: CompletionInput): AsyncIterable<string> {
     let lastError: unknown;
 
@@ -72,7 +73,7 @@ export class FallbackProvider implements LLMProvider {
         return;
       } catch (err) {
         timedOut = err instanceof ProviderTimeoutError;
-        throw err;
+        throw isRetryable(err) ? new StreamInterruptedError(err) : err;
       } finally {
         // If the caller stops early (e.g. the client disconnected) or a chunk timed out, stop the
         // provider's request too, so the model stops generating tokens nobody will read.
