@@ -34,7 +34,7 @@ You can also pick a sample policy and ask about *that*: "What's my deductible?",
 - **Backend proxy** — the API key lives on the server, never on the device. The mobile app only ever talks to my own backend.
 - **Streaming** — the answer appears on the phone as it's generated. Every provider can stream, the backend sends the answer chunk by chunk as NDJSON, followed by the sources it cites (`POST /ask/stream`), and the app reads it with `expo/fetch`. Fallback still works for streams, until the first chunk arrives. The policy agent's answers arrive in one piece, because its tool loop doesn't stream.
 - **Conversation** — follow-up questions work ("Does kasko cover a crash?" → "What if I was drunk?"). The app keeps the chat and sends recent turns with each question, so the backend stays stateless. A follow-up is searched both on its own and together with the recent questions, because it often leaves out its topic ("And traffic insurance?").
-- **Access limits** — every question spends the same Gemini quota, so each IP address can ask 10 questions per minute; after that the app shows a "wait a minute" message. Browsers may call the backend only from web pages listed in `ALLOWED_ORIGINS` (none by default; the native app doesn't need it).
+- **Access limits** — every question spends the same Gemini quota, so each IP address can ask 10 questions per minute; after that the app shows a "wait a minute" message. All users together can ask 200 per day. Browsers may call the backend only from web pages listed in `ALLOWED_ORIGINS` (none by default; the native app doesn't need it).
 - **React Native app** — a real Expo chat app that ties it all together, end to end.
 
 ## Tech
@@ -45,7 +45,7 @@ TypeScript · Node/Express · Google Gemini · React Native (Expo)
 
 ```bash
 # 1. Backend (needs a GEMINI_API_KEY in .env)
-npx tsx server/index.ts
+npm start
 
 # 2. Mobile app
 cd mobile
@@ -74,7 +74,7 @@ npm run eval
 - The chaining, routing and multi-turn agent examples are separate classes that the API doesn't use.
 - The model choice follows simple rules, so a tricky but short question still goes to the cheap model.
 - Single backend instance.
-- No user accounts. The rate limit slows abuse down but doesn't stop it: anyone who knows the backend's address can still ask questions.
+- No user accounts. The rate limits slow abuse down but don't stop it: anyone who knows the backend's address can still ask questions. They are kept in memory, so they start over when the server restarts.
 
 ## What I learned
 

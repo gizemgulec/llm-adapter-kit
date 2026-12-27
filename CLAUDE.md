@@ -13,7 +13,7 @@ There are two separate npm projects: the root (backend + `src/` domain library) 
 Root (backend). There's no build step; everything runs through `tsx`. There's no linter.
 
 ```bash
-npx tsx server/index.ts   # backend proxy on :3000, or $PORT (POST /ask, POST /ask/stream, GET /policies, GET /health)
+npm start                 # backend proxy on :3000, or $PORT (POST /ask, POST /ask/stream, GET /policies, GET /health)
 npx tsx src/main.ts       # CLI demo: runs four sample questions through RagPipeline
 npm run typecheck         # tsc --noEmit (mobile/ is excluded; strict, noUncheckedIndexedAccess, exactOptionalPropertyTypes)
 npm test                  # all unit tests (node:test via tsx)
@@ -112,6 +112,7 @@ Everything in `src/domain/llm/` depends only on the provider interfaces in `type
   - `fonts.ts`: the Figtree weights. Set `fontFamily` from it, not `fontWeight`: each weight is a separate font.
   - `hooks/useChat.ts`: the conversation, the selected policy, the question being typed, and its validation. A policy can be chosen only before the first question, so answers about one policy don't reach questions about another.
   - `hooks/usePolicies.ts`: the policies from `GET /policies`. `PolicyPicker` shows them, says that a selected policy is only a sample, and offers a retry when loading fails; without a policy the app works as before.
+  - `api/fetchFromBackend.ts`: every request goes through it. It tries once more after a 502, which free hosting can return while it wakes the server up.
   - `api/askStream.ts`: the request to the backend, reading the stream, and the timeout.
   - `test/`: tests for `utils/` and `api/`. `askStream.test.ts` replaces `expo/fetch`, which needs a device, with a fake. Components and `useChat` have no tests, so check changes to them in the simulator.
   - `utils/`: plain functions without React. Shared values are in `types.ts`, `limits.ts` and `colors.ts`.
@@ -129,8 +130,9 @@ Everything in `src/domain/llm/` depends only on the provider interfaces in `type
   - The mobile app sends only completed exchanges (a failed answer and its question are left out) and keeps the last 10 messages. The back button and "Yeni sohbet" both clear the conversation.
 - **Access limits** (`createApp(services, { allowedOrigins, maxQuestionsPerMinute })` in `server/routes.ts`):
   - Each IP address may ask `MAX_QUESTIONS_PER_MINUTE` (10) questions, over `/ask` and `/ask/stream` together (`express-rate-limit`). Beyond that the server returns 429 with a Turkish message, which the mobile app shows. Rejected and invalid requests count too; `/health` isn't limited.
-  - Counts are in memory: they reset on restart and aren't shared between server instances.
-  - The server doesn't trust `X-Forwarded-For`. Behind a hosting provider's proxy, every user would share one limit, so set Express's `trust proxy` to that provider's proxy count when deploying. Never set it to `true`: clients could then fake their address.
+  - Everyone together may ask `MAX_QUESTIONS_PER_DAY` (200) questions in 24 hours, so many addresses or a slow, steady client can't spend the whole quota. Questions rejected by the limit per minute don't count.
+  - Counts are in memory: they reset on restart (also when a host puts the idle server to sleep) and aren't shared between server instances.
+  - The server doesn't trust any address a client sends. Behind a hosting provider's proxy, every user would share one limit, so name the header in which that proxy passes on the user's address in `CLIENT_IP_HEADER` (`x-real-ip` on Railway). Set it only there, and check after deploying that a client can't overwrite it: otherwise it could use a new address for every question.
   - CORS allows no web page unless it is listed in `ALLOWED_ORIGINS` (comma-separated, root `.env`). The native app isn't affected, but running it in a browser (`npx expo start --web`) needs `http://localhost:8081` there.
   - Neither identifies users: there is no login, so anyone who knows the address can still ask up to the limit.
 - **Policy agent** (`policyAgent.ts`): answers questions about the user's own policy. The model chooses between two tools: `getMyPolicy` and `searchTerms` (the `Retriever`, 5 documents per search).
