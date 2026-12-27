@@ -4,6 +4,8 @@ import type { Retriever, RetrievedDocument } from "./retriever.js";
 import { answerFormatFor, correctLabel } from "./answerFormat.js";
 import { mergeParts } from "./articleParts.js";
 import { insuranceOfFollowUp } from "./conversationTopic.js";
+import { ProviderUnavailableError, describeError } from "./errors.js";
+import { isRetryable } from "./retry.js";
 
 // Shown when the documents don't answer the question.
 export const DONT_KNOW_ANSWER = "Bu konuda bilgim yok.";
@@ -64,6 +66,25 @@ export async function* onlyGrounded(
   }
 }
 
+// Starts the answer over, once, if it is cut off before any of it was passed on. Gemini sometimes ends a stream
+// in the middle ("Incomplete JSON segment at the end"). FallbackProvider can't retry after the first chunk, but
+// onlyGrounded holds the text back until the first citation, so here it is known whether the user saw any.
+// Once something was passed on, the error goes to the caller: a second answer would repeat the text.
+export async function* restartIfCutOff(start: () => AsyncIterable<string>): AsyncIterable<string> {
+  let shown = false;
+  try {
+    for await (const text of start()) {
+      shown = true;
+      yield text;
+    }
+  } catch (err) {
+    // ProviderUnavailableError: every provider was already tried, or the stream hung for the full time limit.
+    if (shown || err instanceof ProviderUnavailableError || !isRetryable(err)) throw err;
+    console.log(`[Cevap yarıda kesildi, baştan deneniyor]: ${describeError(err)}`);
+    yield* start();
+  }
+}
+
 async function* once(text: string): AsyncIterable<string> {
   yield text;
 }
@@ -108,7 +129,8 @@ export class RagPipeline {
   ): Promise<{ answer: AsyncIterable<string>; sources: RetrievedDocument[] }> {
     const { input, sources } = await this.prepare(question, history);
     if (sources.length === 0) return { answer: once(DONT_KNOW_ANSWER), sources };
-    return { answer: onlyGrounded(this.provider.stream(input), sources), sources };
+    const start = () => onlyGrounded(this.provider.stream(input), sources);
+    return { answer: restartIfCutOff(start), sources };
   }
 
   // Follow-up questions often leave out their topic, so they are searched twice: alone, and together

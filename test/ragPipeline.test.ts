@@ -1,9 +1,10 @@
 import { onlyGrounded } from "../src/domain/llm/ragPipeline.js";
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
+import { ProviderTimeoutError } from "../src/domain/llm/errors.js";
 import { DONT_KNOW_ANSWER, RagPipeline, citedSources } from "../src/domain/llm/ragPipeline.js";
 import type { RetrieveOptions, Retriever, RetrievedDocument } from "../src/domain/llm/retriever.js";
-import { collect, scriptedProvider, silenceLogs, streamingProvider } from "./helpers.js";
+import { collect, httpError, scriptedProvider, silenceLogs, streamingProvider } from "./helpers.js";
 
 silenceLogs();
 
@@ -74,6 +75,60 @@ describe("RagPipeline", () => {
       for await (const _ of answer) break;
       assert.ok(provider.closed());
     });
+  });
+
+  describe("an answer that is cut off", () => {
+    const cutOff = new Error("Incomplete JSON segment at the end");
+    // Each call streams the next script entry; an Error ends the stream at that point.
+    function askWith(...answers: (string | Error)[][]) {
+      let calls = 0;
+      const provider = {
+        ...streamingProvider("llm", []),
+        async *stream() {
+          for (const part of answers[calls++] ?? []) {
+            if (part instanceof Error) throw part;
+            yield part;
+          }
+        },
+      };
+      const received: string[] = [];
+      const run = async () => {
+        const { answer } = await new RagPipeline(provider, retrieverReturning([doc])).askStream("?");
+        for await (const text of answer) received.push(text);
+      };
+      return { run, received, calls: () => calls };
+    }
+
+    it("is started over when the user hasn't seen any of it", async () => {
+      const { run, received, calls } = askWith(["Hayır, ", cutOff], ["Evet [kasko-cam]."]);
+      await run();
+      assert.deepEqual(received, ["Evet [kasko-cam]."]);
+      assert.equal(calls(), 2);
+    });
+
+    it("fails when part of it was already shown, instead of repeating the text", async () => {
+      const { run, received, calls } = askWith(["Evet [kasko-cam].", cutOff], ["Evet [kasko-cam]."]);
+      await assert.rejects(run(), cutOff);
+      assert.deepEqual(received, ["Evet [kasko-cam]."]);
+      assert.equal(calls(), 1);
+    });
+
+    it("is started over only once", async () => {
+      const { run, calls } = askWith(["a", cutOff], ["b", cutOff], ["Evet [kasko-cam]."]);
+      await assert.rejects(run(), cutOff);
+      assert.equal(calls(), 2);
+    });
+
+    for (const [label, error] of [
+      ["a timeout", new ProviderTimeoutError(1)],
+      ["a permanent error", httpError(400)],
+    ] as const) {
+      it(`isn't started over after ${label}`, async () => {
+        const { run, calls } = askWith(["a", error], ["Evet [kasko-cam]."]);
+        await assert.rejects(run(), error);
+        assert.equal(calls(), 1);
+      });
+    }
   });
 
   describe("cited sources", () => {
