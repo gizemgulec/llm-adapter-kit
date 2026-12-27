@@ -1,8 +1,10 @@
+<img src="docs/icon.png" width="96" alt="App icon: a red shield-shaped robot smiling with a check mark" />
+
 # llm-adapter-kit 🧩
 
 Hey! 👋 This is a little project I built to really *understand* how to work with LLMs in a clean, provider-agnostic way — not just call an API and hope for the best.
 
-The idea: build an AI layer that doesn't lock you into a single provider and doesn't make things up. Then wire it all the way up to a real mobile app.
+The idea: build an AI layer that doesn't lock you into a single provider and doesn't make things up. Then wire it all the way up to a real mobile app, **Sigorta AI** ("Insurance AI").
 
 ## Demo
 
