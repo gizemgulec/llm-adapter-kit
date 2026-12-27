@@ -26,7 +26,9 @@ You can also pick a sample policy and ask about *that*: "What's my deductible?",
 
 - **Clean architecture** — the backend has four layers, and dependencies only point inward: `domain` (rules, no I/O) ← `application` (the flows and the interfaces they need) ← `infrastructure` (Gemini, files, retries) and `http` (Express). One file, `src/composition.ts`, connects them. A unit test fails if an import breaks the direction.
 - **Adapter pattern** — every external service sits behind an interface (`LLMProvider`, `EmbeddingProvider`, `PolicyStore`). The rest of the app never knows *which* provider it's talking to. Swap providers → write one adapter, change one line.
-- **Model routing** — the backend picks the Gemini model by how demanding the question is. Most questions go to a fast, cheap model; comparisons, several questions at once and long descriptions go to a stronger one. Simple rules decide, so choosing costs no extra LLM call.
+- **Strategy** — `TaskRouter` picks the Gemini model by how demanding the question is. Most questions go to a fast, cheap model; comparisons, several questions at once and long descriptions go to a stronger one. Simple rules decide, so choosing costs no extra LLM call.
+- **Factory** — `ProviderFactory` creates a provider from its configuration (which provider, which model), so the wiring never names an adapter class or handles keys.
+- **Chaining, routing and a multi-turn agent** — small, tested examples of these LLM patterns in `examples/`, run with `npm run demo`: a message is classified and sent to the right flow, a complaint is summarized and then rated, and an agent uses several tools before it answers. They reuse the app's ports and tool loop, but the server doesn't use them.
 - **RAG** — the knowledge base is the official general terms of Turkish kasko (comprehensive) and compulsory traffic insurance, split by article. Embedding-based semantic search (Gemini embeddings + cosine similarity) finds the relevant articles *before* answering, by meaning rather than keywords. Answers cite their articles, and an answer that cites nothing is replaced with "I don't know" before the user sees it.
 - **Policy agent** — questions about a selected policy go to an agent that uses the provider's native function calling, with two tools: read the policy, and search the general terms. The model decides which it needs, and the app shows what it's doing ("Checking your policy…", in Turkish). Reading the policy takes no arguments: the backend fixes which policy it is, so the model can't ask for another one. The "no source, no answer" rule applies here too. Policies sit behind the `PolicyStore` interface; for now that's a JSON file with made-up samples.
 - **Resilience** — retries transient errors (rate limits, 5xx, network) with exponential backoff, and fails fast on permanent ones like an invalid key. If a provider keeps failing, it falls back to the next one. If every provider is down, the app gets an honest "try again later", never a made-up answer. Every call has a time limit (30s for the model, 10s for embeddings), and a request that hangs is cancelled instead of keeping the user waiting.
@@ -82,6 +84,7 @@ To build the app with its own icon and splash screen (Mac with Xcode): `npx expo
 ```bash
 npm test                  # backend tests, no API key or network needed
 cd mobile && npm test     # app tests; needs the root npm install too
+npm run demo              # routing, chaining and a multi-turn agent with the real model (uses quota)
 npm run ingest            # after changing a text in knowledge/: updates the stored embeddings
 npm run eval              # asks the real pipeline questions with known answers (uses quota)
 ```
