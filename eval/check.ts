@@ -1,6 +1,6 @@
 // eval/check.ts — compares one answer with its case. Plain rules, no LLM judge: free and repeatable.
 import type { EvalCase } from "./cases.js";
-import { verdictOf } from "../src/domain/llm/answerFormat.js";
+import { verdictOf } from "../src/domain/answerFormat.js";
 
 export interface EvalAnswer {
   answer: string;

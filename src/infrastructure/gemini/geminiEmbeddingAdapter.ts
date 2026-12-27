@@ -1,6 +1,5 @@
-// src/domain/llm/adapters/geminiEmbeddingAdapter.ts
 import { GoogleGenAI } from "@google/genai";
-import type { EmbeddingProvider, EmbeddingPurpose } from "../embeddingProvider.js";
+import type { EmbeddingProvider, EmbeddingPurpose } from "../../application/ports/embeddingProvider.js";
 
 const TASK_TYPES: Record<EmbeddingPurpose, string> = {
   question: "RETRIEVAL_QUERY",

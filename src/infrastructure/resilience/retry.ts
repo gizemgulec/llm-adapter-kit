@@ -1,4 +1,4 @@
-import { ProviderTimeoutError } from "./errors.js";
+import { ProviderTimeoutError } from "../../application/errors.js";
 
 // Retries an operation a few times, doubling the wait after each attempt (exponential backoff).
 // Only transient errors are retried; permanent ones (e.g. 400 invalid API key) fail immediately.

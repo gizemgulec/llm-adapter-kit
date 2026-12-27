@@ -1,10 +1,10 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { Retriever } from "../src/domain/llm/retriever.js";
-import type { EmbeddedChunk } from "../src/domain/llm/documents.js";
-import { ProviderUnavailableError } from "../src/domain/llm/errors.js";
-import type { EmbeddingProvider } from "../src/domain/llm/embeddingProvider.js";
-import { ResilientEmbeddingProvider } from "../src/domain/llm/resilientEmbeddingProvider.js";
+import { Retriever } from "../src/application/retriever.js";
+import type { EmbeddedChunk } from "../src/domain/documents.js";
+import { ProviderUnavailableError } from "../src/application/errors.js";
+import type { EmbeddingProvider } from "../src/application/ports/embeddingProvider.js";
+import { ResilientEmbeddingProvider } from "../src/infrastructure/resilience/resilientEmbeddingProvider.js";
 import { httpError, silenceLogs } from "./helpers.js";
 
 silenceLogs();

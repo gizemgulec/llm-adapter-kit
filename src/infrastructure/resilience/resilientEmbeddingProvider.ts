@@ -1,5 +1,5 @@
-import type { EmbeddingProvider, EmbeddingPurpose } from "./embeddingProvider.js";
-import { ProviderUnavailableError, describeError } from "./errors.js";
+import type { EmbeddingProvider, EmbeddingPurpose } from "../../application/ports/embeddingProvider.js";
+import { ProviderUnavailableError, describeError } from "../../application/errors.js";
 import { withRetry } from "./retry.js";
 import { withTimeout } from "./timeout.js";
 

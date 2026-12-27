@@ -1,6 +1,6 @@
-import { cosineSimilarity } from "./cosineSimilarity.js";
-import type { EmbeddedChunk, RetrievedDocument } from "./documents.js";
-import type { EmbeddingProvider } from "./embeddingProvider.js";
+import { cosineSimilarity } from "../domain/cosineSimilarity.js";
+import type { EmbeddedChunk, RetrievedDocument } from "../domain/documents.js";
+import type { EmbeddingProvider } from "./ports/embeddingProvider.js";
 
 // Only filters out clearly unrelated questions; the model decides whether the documents really
 // answer the question. No threshold separates the two: measured with gemini-embedding-001 on 38

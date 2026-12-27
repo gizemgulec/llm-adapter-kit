@@ -1,10 +1,10 @@
-import { answerFormatFor, keepFirstLabel } from "./answerFormat.js";
-import { mergeParts } from "./articleParts.js";
-import type { ChatTurn } from "./chatTurn.js";
-import { DONT_KNOW_ANSWER, citedSources, formatDocuments } from "./citations.js";
-import type { Answer, RetrievedDocument } from "./documents.js";
-import type { Policy } from "./policy.js";
-import type { LLMProvider, ToolCall, ToolDefinition } from "./llmProvider.js";
+import { answerFormatFor, keepFirstLabel } from "../domain/answerFormat.js";
+import { mergeParts } from "../domain/articleParts.js";
+import type { ChatTurn } from "../domain/chatTurn.js";
+import { DONT_KNOW_ANSWER, citedSources, formatDocuments } from "../domain/citations.js";
+import type { Answer, RetrievedDocument } from "../domain/documents.js";
+import type { Policy } from "../domain/policy.js";
+import type { LLMProvider, ToolCall, ToolDefinition } from "./ports/llmProvider.js";
 import type { Retriever } from "./retriever.js";
 import { runToolLoop, ToolLoopLimitError } from "./toolLoop.js";
 

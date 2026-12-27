@@ -1,7 +1,7 @@
-import type { LLMProvider, CompletionInput, CompletionResult } from "./llmProvider.js";
+import type { LLMProvider, CompletionInput, CompletionResult } from "../../application/ports/llmProvider.js";
 import { isRetryable, withRetry } from "./retry.js";
 import { withTimeout } from "./timeout.js";
-import { ProviderTimeoutError, ProviderUnavailableError, StreamInterruptedError, describeError } from "./errors.js";
+import { ProviderTimeoutError, ProviderUnavailableError, StreamInterruptedError, describeError } from "../../application/errors.js";
 
 // Time limit for one provider call. For streams, it applies to the first chunk and to every gap
 // between chunks, not to the whole answer, so a long answer that keeps arriving isn't cut off.

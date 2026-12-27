@@ -2,11 +2,11 @@
 // so the routes can be tested with fakes.
 import cors from "cors";
 import express from "express";
-import { ProviderUnavailableError } from "../src/domain/llm/errors.js";
-import type { InsuranceAssistant } from "../src/domain/llm/insuranceAssistant.js";
-import type { PolicyStore } from "../src/domain/llm/policyStore.js";
-import { citedSources } from "../src/domain/llm/citations.js";
-import type { RetrievedDocument } from "../src/domain/llm/documents.js";
+import { ProviderUnavailableError } from "../application/errors.js";
+import type { InsuranceAssistant } from "../application/insuranceAssistant.js";
+import type { PolicyStore } from "../application/ports/policyStore.js";
+import { citedSources } from "../domain/citations.js";
+import type { RetrievedDocument } from "../domain/documents.js";
 import { parseRequest } from "./parseRequest.js";
 import { questionLimits, type QuestionLimitOptions } from "./questionLimits.js";
 

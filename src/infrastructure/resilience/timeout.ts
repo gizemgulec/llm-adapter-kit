@@ -1,4 +1,4 @@
-import { ProviderTimeoutError } from "./errors.js";
+import { ProviderTimeoutError } from "../../application/errors.js";
 
 // Runs `fn` with a time limit. When the limit passes, it aborts `fn`'s signal (so a provider
 // that supports it cancels the HTTP request) and rejects with ProviderTimeoutError, even if

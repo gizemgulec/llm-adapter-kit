@@ -1,4 +1,4 @@
-import type { TaskType } from "./llmProvider.js";
+import type { TaskType } from "./ports/llmProvider.js";
 
 // Chooses the model by the question itself, so it costs no extra LLM call. Comparisons, several
 // questions at once and long descriptions of a situation go to the more capable model.

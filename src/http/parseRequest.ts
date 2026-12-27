@@ -1,6 +1,6 @@
-import type { UserQuestion } from "../src/domain/llm/insuranceAssistant.js";
-import type { PolicyStore } from "../src/domain/llm/policyStore.js";
-import type { ChatTurn } from "../src/domain/llm/chatTurn.js";
+import type { UserQuestion } from "../application/insuranceAssistant.js";
+import type { PolicyStore } from "../application/ports/policyStore.js";
+import type { ChatTurn } from "../domain/chatTurn.js";
 
 export const MAX_QUESTION_LENGTH = 1000;
 // Only the most recent turns are sent to the model, to keep the prompt (and its cost) bounded.

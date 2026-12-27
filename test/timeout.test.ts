@@ -1,11 +1,11 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { withTimeout } from "../src/domain/llm/timeout.js";
-import { withRetry } from "../src/domain/llm/retry.js";
-import { ProviderTimeoutError, ProviderUnavailableError } from "../src/domain/llm/errors.js";
-import { FallbackProvider } from "../src/domain/llm/fallbackProvider.js";
-import { ResilientEmbeddingProvider } from "../src/domain/llm/resilientEmbeddingProvider.js";
-import type { LLMProvider } from "../src/domain/llm/llmProvider.js";
+import { withTimeout } from "../src/infrastructure/resilience/timeout.js";
+import { withRetry } from "../src/infrastructure/resilience/retry.js";
+import { ProviderTimeoutError, ProviderUnavailableError } from "../src/application/errors.js";
+import { FallbackProvider } from "../src/infrastructure/resilience/fallbackProvider.js";
+import { ResilientEmbeddingProvider } from "../src/infrastructure/resilience/resilientEmbeddingProvider.js";
+import type { LLMProvider } from "../src/application/ports/llmProvider.js";
 import { collect, hangingProvider, scriptedProvider, silenceLogs, streamingProvider } from "./helpers.js";
 
 silenceLogs();

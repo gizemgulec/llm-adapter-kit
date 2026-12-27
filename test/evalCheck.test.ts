@@ -2,8 +2,8 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { checkAnswer, type EvalAnswer } from "../eval/check.js";
 import { cases, type EvalCase } from "../eval/cases.js";
-import { readChunks } from "../src/domain/llm/knowledgeBase.js";
-import { JsonPolicyStore } from "../src/domain/llm/adapters/jsonPolicyStore.js";
+import { readChunks } from "../src/infrastructure/knowledgeBase.js";
+import { JsonPolicyStore } from "../src/infrastructure/jsonPolicyStore.js";
 
 const expected: EvalCase = {
   id: "x",

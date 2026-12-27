@@ -1,7 +1,7 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { AllProvidersFailedError, FallbackProvider } from "../src/domain/llm/fallbackProvider.js";
-import { ProviderUnavailableError, StreamInterruptedError } from "../src/domain/llm/errors.js";
+import { AllProvidersFailedError, FallbackProvider } from "../src/infrastructure/resilience/fallbackProvider.js";
+import { ProviderUnavailableError, StreamInterruptedError } from "../src/application/errors.js";
 import { collect, httpError, scriptedProvider, silenceLogs, streamingProvider } from "./helpers.js";
 
 silenceLogs();

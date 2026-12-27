@@ -1,11 +1,11 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { ProviderTimeoutError, StreamInterruptedError } from "../src/domain/llm/errors.js";
-import { DONT_KNOW_ANSWER, citedSources } from "../src/domain/llm/citations.js";
-import { onlyGrounded } from "../src/domain/llm/groundedAnswer.js";
-import { RagPipeline } from "../src/domain/llm/ragPipeline.js";
-import type { RetrieveOptions, Retriever } from "../src/domain/llm/retriever.js";
-import type { RetrievedDocument } from "../src/domain/llm/documents.js";
+import { ProviderTimeoutError, StreamInterruptedError } from "../src/application/errors.js";
+import { DONT_KNOW_ANSWER, citedSources } from "../src/domain/citations.js";
+import { onlyGrounded } from "../src/application/groundedAnswer.js";
+import { RagPipeline } from "../src/application/ragPipeline.js";
+import type { RetrieveOptions, Retriever } from "../src/application/retriever.js";
+import type { RetrievedDocument } from "../src/domain/documents.js";
 import { collect, httpError, scriptedProvider, silenceLogs, streamingProvider } from "./helpers.js";
 
 silenceLogs();

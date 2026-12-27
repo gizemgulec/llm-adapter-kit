@@ -1,6 +1,6 @@
-import { keepFirstLabel } from "./answerFormat.js";
-import { DONT_KNOW_ANSWER, citedSources } from "./citations.js";
-import type { RetrievedDocument } from "./documents.js";
+import { keepFirstLabel } from "../domain/answerFormat.js";
+import { DONT_KNOW_ANSWER, citedSources } from "../domain/citations.js";
+import type { RetrievedDocument } from "../domain/documents.js";
 import { StreamInterruptedError, describeError } from "./errors.js";
 
 // Passes the answer on only once it has cited a retrieved document, and replaces it with

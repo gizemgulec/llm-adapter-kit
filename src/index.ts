@@ -1,7 +1,7 @@
 // Starts the server.
 import { createServices } from "./composition.js";
 import { requireApiKey } from "./config.js";
-import { createApp } from "./app.js";
+import { createApp } from "./http/app.js";
 
 const services = createServices(requireApiKey());
 

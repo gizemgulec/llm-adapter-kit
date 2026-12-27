@@ -1,15 +1,7 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { chunkMarkdown } from "../src/domain/llm/chunking.js";
-import {
-  decodeVector,
-  embeddingText,
-  encodeVector,
-  hashText,
-  loadKnowledge,
-  readChunks,
-  type KnowledgeIndex,
-} from "../src/domain/llm/knowledgeBase.js";
+import { chunkMarkdown } from "../src/domain/chunking.js";
+import { decodeVector, embeddingText, encodeVector, hashText, loadKnowledge, readChunks, type KnowledgeIndex } from "../src/infrastructure/knowledgeBase.js";
 
 describe("chunkMarkdown", () => {
   const file = (body: string) => `# Genel Şartlar\n\nKaynak: x\n\n${body}`;

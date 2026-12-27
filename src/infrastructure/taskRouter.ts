@@ -1,5 +1,4 @@
-// src/domain/llm/taskRouter.ts
-import type { CompletionInput, CompletionResult, LLMProvider, TaskType } from "./llmProvider.js";
+import type { CompletionInput, CompletionResult, LLMProvider, TaskType } from "../application/ports/llmProvider.js";
 
 // Sends each request to the provider for its task type (CompletionInput.task).
 // It is itself an LLMProvider, so the layers above don't know that several models are in use.

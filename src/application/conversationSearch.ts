@@ -1,6 +1,6 @@
-import type { ChatTurn } from "./chatTurn.js";
-import { insuranceOfFollowUp } from "./conversationTopic.js";
-import type { RetrievedDocument } from "./documents.js";
+import type { ChatTurn } from "../domain/chatTurn.js";
+import { insuranceOfFollowUp } from "../domain/conversationTopic.js";
+import type { RetrievedDocument } from "../domain/documents.js";
 import type { Retriever } from "./retriever.js";
 
 // How far back to look for the topic of a follow-up that finds nothing on its own.

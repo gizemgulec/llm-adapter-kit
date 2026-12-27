@@ -1,13 +1,13 @@
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
-import { chunkMarkdown } from "./chunking.js";
-import type { EmbeddedChunk, KnowledgeChunk } from "./documents.js";
+import { chunkMarkdown } from "../domain/chunking.js";
+import type { EmbeddedChunk, KnowledgeChunk } from "../domain/documents.js";
 
 // The knowledge base: official general terms, stored as Markdown in knowledge/ (each file names its source).
 // The embeddings are computed ahead of time by `npm run ingest` and stored in knowledge/index.json,
 // so starting the server costs no embedding calls.
 const KNOWLEDGE_FILES = ["kasko", "trafik"];
-const KNOWLEDGE_DIR = new URL("../../../knowledge/", import.meta.url);
+const KNOWLEDGE_DIR = new URL("../../knowledge/", import.meta.url);
 export const INDEX_URL = new URL("index.json", KNOWLEDGE_DIR);
 
 export interface KnowledgeIndex {

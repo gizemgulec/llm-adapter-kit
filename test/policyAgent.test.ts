@@ -1,12 +1,12 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { PolicyAgent, policyTools } from "../src/domain/llm/policyAgent.js";
-import { DONT_KNOW_ANSWER } from "../src/domain/llm/citations.js";
-import type { Policy } from "../src/domain/llm/policy.js";
-import type { Retriever } from "../src/domain/llm/retriever.js";
-import type { RetrievedDocument } from "../src/domain/llm/documents.js";
-import type { CompletionResult, ToolCall } from "../src/domain/llm/llmProvider.js";
-import { ProviderUnavailableError } from "../src/domain/llm/errors.js";
+import { PolicyAgent, policyTools } from "../src/application/policyAgent.js";
+import { DONT_KNOW_ANSWER } from "../src/domain/citations.js";
+import type { Policy } from "../src/domain/policy.js";
+import type { Retriever } from "../src/application/retriever.js";
+import type { RetrievedDocument } from "../src/domain/documents.js";
+import type { CompletionResult, ToolCall } from "../src/application/ports/llmProvider.js";
+import { ProviderUnavailableError } from "../src/application/errors.js";
 import { scriptedProvider, silenceLogs } from "./helpers.js";
 
 silenceLogs();

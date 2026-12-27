@@ -6,10 +6,10 @@
 // Uses real Gemini quota. The free tier allows only 20 gemini-3.6-flash requests per day, and a full
 // run needs at least 3; running it repeatedly also hits the per-minute limits and shows up as "error".
 import { AsyncLocalStorage } from "node:async_hooks";
-import { createServices } from "../server/composition.js";
-import { requireApiKey } from "../server/config.js";
-import { citedSources } from "../src/domain/llm/citations.js";
-import type { RetrievedDocument } from "../src/domain/llm/documents.js";
+import { createServices } from "../src/composition.js";
+import { requireApiKey } from "../src/config.js";
+import { citedSources } from "../src/domain/citations.js";
+import type { RetrievedDocument } from "../src/domain/documents.js";
 import { cases, type EvalCase } from "./cases.js";
 import { checkAnswer } from "./check.js";
 

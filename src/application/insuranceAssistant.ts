@@ -1,6 +1,6 @@
-import type { ChatTurn } from "./chatTurn.js";
-import type { Answer, RetrievedDocument } from "./documents.js";
-import type { Policy } from "./policy.js";
+import type { ChatTurn } from "../domain/chatTurn.js";
+import type { Answer, RetrievedDocument } from "../domain/documents.js";
+import type { Policy } from "../domain/policy.js";
 import { once } from "./once.js";
 import type { PolicyAgent } from "./policyAgent.js";
 import type { RagPipeline } from "./ragPipeline.js";

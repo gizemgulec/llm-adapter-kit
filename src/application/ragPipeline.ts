@@ -1,12 +1,12 @@
-import { answerFormatFor } from "./answerFormat.js";
-import { mergeParts } from "./articleParts.js";
-import type { ChatTurn } from "./chatTurn.js";
-import { DONT_KNOW_ANSWER, citedSources, formatDocuments } from "./citations.js";
-import type { Answer, RetrievedDocument } from "./documents.js";
+import { answerFormatFor } from "../domain/answerFormat.js";
+import { mergeParts } from "../domain/articleParts.js";
+import type { ChatTurn } from "../domain/chatTurn.js";
+import { DONT_KNOW_ANSWER, citedSources, formatDocuments } from "../domain/citations.js";
+import type { Answer, RetrievedDocument } from "../domain/documents.js";
 import { findDocuments } from "./conversationSearch.js";
 import { onlyGrounded, restartIfCutOff } from "./groundedAnswer.js";
 import { once } from "./once.js";
-import type { CompletionInput, LLMProvider } from "./llmProvider.js";
+import type { CompletionInput, LLMProvider } from "./ports/llmProvider.js";
 import type { Retriever } from "./retriever.js";
 import { taskFor } from "./taskFor.js";
 
