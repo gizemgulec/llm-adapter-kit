@@ -78,14 +78,17 @@ const services: AppServices = {
   policies: { list: async () => [policy], get: async (id) => (id === policy.id ? policy : undefined) },
 };
 
+// Without an address, the system can pick a port that another program uses on 127.0.0.1, and the test's
+// requests then reach that program: a test failed now and then with a 404.
+const HOST = "127.0.0.1";
 let server: Server;
 let baseUrl: string;
 
 before(async () => {
   // A high limit, so the rate limit doesn't affect the other tests.
-  server = createApp(services, { maxQuestionsPerMinute: 10_000 }).listen(0);
+  server = createApp(services, { maxQuestionsPerMinute: 10_000 }).listen(0, HOST);
   await once(server, "listening");
-  baseUrl = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+  baseUrl = `http://${HOST}:${(server.address() as AddressInfo).port}`;
 });
 after(() => server.close());
 
@@ -284,10 +287,10 @@ describe("server", () => {
 
 // Runs a test against its own server, so each one starts with a fresh request count.
 async function withServer(options: AppOptions, test: (url: string) => Promise<void>) {
-  const ownServer = createApp(services, options).listen(0);
+  const ownServer = createApp(services, options).listen(0, HOST);
   await once(ownServer, "listening");
   try {
-    await test(`http://127.0.0.1:${(ownServer.address() as AddressInfo).port}`);
+    await test(`http://${HOST}:${(ownServer.address() as AddressInfo).port}`);
   } finally {
     ownServer.close();
   }
