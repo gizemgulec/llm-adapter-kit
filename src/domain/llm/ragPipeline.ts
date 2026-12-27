@@ -1,7 +1,7 @@
 // src/domain/llm/ragPipeline.ts
 import type { ChatTurn, CompletionInput, LLMProvider, TaskType } from "./types.js";
 import type { Retriever, RetrievedDocument } from "./retriever.js";
-import { answerFormatFor, correctLabel } from "./answerFormat.js";
+import { answerFormatFor, keepFirstLabel } from "./answerFormat.js";
 import { mergeParts } from "./articleParts.js";
 import { insuranceOfFollowUp } from "./conversationTopic.js";
 import { ProviderUnavailableError, describeError } from "./errors.js";
@@ -47,19 +47,28 @@ export async function* onlyGrounded(
 ): AsyncIterable<string> {
   let held = "";
   let grounded = false;
+  let labelled = false;
+  const oneLabel = (piece: string) => {
+    const result = keepFirstLabel(piece, labelled);
+    labelled = result.labelled;
+    return result.text;
+  };
   for await (const text of answer) {
     held += text;
     // Only up to the last "]": a chunk can end inside an id, and "kasko-a-1" is also the start of "kasko-a-1-2".
     grounded ||= citedSources(held.slice(0, held.lastIndexOf("]") + 1), sources).length > 0;
     if (!grounded) continue;
-    // The headline is the last line. Later lines are held back until complete, so its label can be corrected.
+    // The headline is the last line. Later lines are held back until complete, so its label can be corrected
+    // or, if it is a second one, removed.
     const lineStart = held.lastIndexOf("\n");
     const ready = lineStart === -1 ? held : held.slice(0, lineStart);
-    if (ready) yield ready;
     held = held.slice(ready.length);
+    const lines = oneLabel(ready);
+    if (lines) yield lines;
   }
   if (grounded) {
-    if (held) yield correctLabel(held);
+    const rest = oneLabel(held);
+    if (rest) yield rest;
   } else {
     console.log("[Kaynaksız cevap gösterilmedi]:", held.trim());
     yield DONT_KNOW_ANSWER;

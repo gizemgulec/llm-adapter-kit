@@ -57,6 +57,27 @@ export function correctLabel(answer: string): string {
   );
 }
 
+// A label with its headline, which ends with the line or at the next label. "OL+" allows a misspelling the model has made; the app accepts it too.
+const LABEL = "(?<!\\S)(?:OL+UMLU|OL+UMSUZ|DİKKAT|BİLGİ):";
+const LABELLED_LINE = new RegExp(`(\\s*)${LABEL}[ \\t]*([^\\n]*?)(?=\\s+${LABEL}|\\n|$)`, "g");
+// The same limit as in the app: a longer "headline" is part of the explanation.
+const MAX_HEADLINE_LENGTH = 80;
+
+// Corrects the first label and removes any later one. The model once ended with both "DİKKAT: Yalnızca ek
+// sözleşmeyle karşılanıyor" and "OLUMLU: Ek sözleşmeyle teminat altına alınabilir"; the app shows the first as
+// the headline, which left the second in the explanation. An answer can be passed in pieces of whole lines:
+// `labelled` tells whether an earlier piece had a label.
+export function keepFirstLabel(text: string, labelled = false): { text: string; labelled: boolean } {
+  const kept = text.replace(LABELLED_LINE, (line, space: string, headline: string) => {
+    if (!labelled) {
+      labelled = true;
+      return correctLabel(line);
+    }
+    return headline.length > MAX_HEADLINE_LENGTH ? space + headline : "";
+  });
+  return { text: kept, labelled };
+}
+
 // The label of an answer, or undefined when the model left it out.
 export function verdictOf(answer: string): Verdict | undefined {
   return /(?:^|\s)(OLUMLU|OLUMSUZ|DİKKAT|BİLGİ):/.exec(answer)?.[1] as Verdict | undefined;

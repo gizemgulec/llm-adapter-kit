@@ -59,6 +59,15 @@ describe("RagPipeline", () => {
       ]);
     });
 
+    it("keep only the first label, however the answer is split into chunks", async () => {
+      const answer = "Dahil değil [kasko-cam].\n\nOLUMLU: Karşılanmaz\n\nDİKKAT: Ek sözleşme gerekir";
+      for (const size of [1, 7, 30, answer.length]) {
+        const chunks = answer.match(new RegExp(`[^]{1,${size}}`, "g")) ?? [];
+        const text = (await collect(onlyGrounded(streamOf(chunks), [doc]))).join("");
+        assert.equal(text.trim(), "Dahil değil [kasko-cam].\n\nOLUMSUZ: Karşılanmaz", `${size} karakterlik parçalar`);
+      }
+    });
+
     it("include answers that cite a document that wasn't retrieved", async () => {
       assert.deepEqual(await streamed(["Evet [kasko-uydurma]."]), [DONT_KNOW_ANSWER]);
       // "kasko-cam" arrives as the start of an id that wasn't retrieved
