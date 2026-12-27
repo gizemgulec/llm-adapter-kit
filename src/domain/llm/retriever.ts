@@ -14,6 +14,8 @@ export interface RetrievedDocument {
   title: string;
   content: string;
   score: number;
+  articleId?: string; // set on search results: the article this is (a part of)
+  parts?: string[]; // set by mergeParts: the ids of the parts this document was joined from
 }
 
 // Only filters out clearly unrelated questions; the model decides whether the documents really

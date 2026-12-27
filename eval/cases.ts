@@ -9,7 +9,7 @@ export interface EvalCase {
   history?: ChatTurn[];
   // A policy from data/sample-policies.json: the policy agent answers instead of the RAG pipeline.
   policyId?: string;
-  // Documents that answer the question: at least one must be retrieved, and one of those cited.
+  // Parts of articles that answer the question: at least one must be retrieved, and be in the text of a cited article.
   // Empty: the texts don't answer it, so the answer must cite nothing.
   sources: string[];
   // Every cited document must be about this insurance; the two have different rules.
@@ -58,19 +58,19 @@ export const cases: EvalCase[] = [
   { id: "zor-calinma-bulundu", question: "Aracım çalındı, kasko parasını ödedi, sonra araç bulundu. Ne yapmalıyım?", sources: ["kasko-b-3-3-4-3"], product: "kasko", verdict: ["BİLGİ"], matches: [/bildir/i, /iade/i, /mülkiyet|devr/i] },
 
   // --- Follow-ups ---
-  { id: "takip-kasko-sure", question: "Peki kaç gün içinde bildirmeliyim?", history: conversation("Aracıma çarptılar, kasko öder mi?", "Evet, çarpışma kasko teminatına girer [kasko-a-1-1]."), sources: ["kasko-b-1-1"], product: "kasko", verdict: ["BİLGİ"], matches: [/(beş|5) iş günü/i] },
-  { id: "takip-trafik-sure", question: "Peki kaç gün içinde bildirmeliyim?", history: conversation("Karşı tarafa çarptım, trafik sigortam öder mi?", "Evet, üçüncü kişilere verilen zararları karşılar [trafik-a-3-1]."), sources: ["trafik-b-1-1", "trafik-c-3-3"], product: "trafik", verdict: ["BİLGİ"], matches: [/(10|on) gün/i] },
-  { id: "takip-alkol-iki-soru-geri", question: "Ya alkollüysem?", history: conversation("Kasko kendi kazamı öder mi?", "Evet, çarpma ve çarpışma teminata girer [kasko-a-1-1].", "Evcil hayvan sigortası var mı?", "Bu konuda bilgim yok."), sources: ["kasko-a-5-2"], verdict: ["OLUMSUZ", "DİKKAT"], matches: [NOT_COVERED], rejects: [DONT_KNOW] },
+  { id: "takip-kasko-sure", question: "Peki kaç gün içinde bildirmeliyim?", history: conversation("Aracıma çarptılar, kasko öder mi?", "Evet, çarpışma kasko teminatına girer [kasko-a-1]."), sources: ["kasko-b-1-1"], product: "kasko", verdict: ["BİLGİ"], matches: [/(beş|5) iş günü/i] },
+  { id: "takip-trafik-sure", question: "Peki kaç gün içinde bildirmeliyim?", history: conversation("Karşı tarafa çarptım, trafik sigortam öder mi?", "Evet, üçüncü kişilere verilen zararları karşılar [trafik-a-3]."), sources: ["trafik-b-1-1", "trafik-c-3-3"], product: "trafik", verdict: ["BİLGİ"], matches: [/(10|on) gün/i] },
+  { id: "takip-alkol-iki-soru-geri", question: "Ya alkollüysem?", history: conversation("Kasko kendi kazamı öder mi?", "Evet, çarpma ve çarpışma teminata girer [kasko-a-1].", "Evcil hayvan sigortası var mı?", "Bu konuda bilgim yok."), sources: ["kasko-a-5-2"], verdict: ["OLUMSUZ", "DİKKAT"], matches: [NOT_COVERED], rejects: [DONT_KNOW] },
 
   // These name the other insurance, so they find documents on their own, but not the ones about the topic.
-  { id: "takip-diger-alkol", question: "Peki trafik sigortası?", history: conversation("Alkollü kaza yaparsam kasko öder mi?", "Hayır, alkollü araç kullanırken oluşan zararlar kasko teminatının dışındadır [kasko-a-5-2]."), sources: ["trafik-b-4-2"], product: "trafik", verdict: ["DİKKAT"], matches: [/alkol/i, /rücu|geri (al|iste|tahsil)/i], rejects: [DONT_KNOW] },
-  { id: "takip-diger-odeme", question: "Peki kasko?", history: conversation("Trafik sigortası tazminatı kaç iş gününde öder?", "Sekiz iş günü içinde öder [trafik-b-2-2]."), sources: ["kasko-b-3-3-4-1"], product: "kasko", verdict: ["BİLGİ"], matches: [/(10|on) iş ?günü/i] },
+  { id: "takip-diger-alkol", question: "Peki trafik sigortası?", history: conversation("Alkollü kaza yaparsam kasko öder mi?", "Hayır, alkollü araç kullanırken oluşan zararlar kasko teminatının dışındadır [kasko-a-5]."), sources: ["trafik-b-4-2"], product: "trafik", verdict: ["DİKKAT"], matches: [/alkol/i, /rücu|geri (al|iste|tahsil)/i], rejects: [DONT_KNOW] },
+  { id: "takip-diger-odeme", question: "Peki kasko?", history: conversation("Trafik sigortası tazminatı kaç iş gününde öder?", "Sekiz iş günü içinde öder [trafik-b-2]."), sources: ["kasko-b-3-3-4-1"], product: "kasko", verdict: ["BİLGİ"], matches: [/(10|on) iş ?günü/i] },
   { id: "takip-diger-satis", question: "Peki trafik sigortam?", history: conversation("Aracımı satarsam kaskom ne olur?", "Sözleşme, aracın sahibi değiştiğinde kendiliğinden sona erer [kasko-c-5]."), sources: ["trafik-c-4"], product: "trafik", verdict: ["BİLGİ"], matches: [/sona er/i] },
-  { id: "takip-zincir", question: "Sigorta parayı benden geri ister mi?", history: conversation("Alkollü kaza yaparsam kasko öder mi?", "Hayır, kasko teminatının dışındadır [kasko-a-5-2].", "Peki trafik sigortası?", "Trafik sigortası karşı tarafın zararını öder [trafik-a-3-1]."), sources: ["trafik-b-4-2"], product: "trafik", matches: [/evet|rücu|geri (al|iste|tahsil)|isteyebilir/i], rejects: [DONT_KNOW] },
+  { id: "takip-zincir", question: "Sigorta parayı benden geri ister mi?", history: conversation("Alkollü kaza yaparsam kasko öder mi?", "Hayır, kasko teminatının dışındadır [kasko-a-5].", "Peki trafik sigortası?", "Trafik sigortası karşı tarafın zararını öder [trafik-a-3]."), sources: ["trafik-b-4-2"], product: "trafik", matches: [/evet|rücu|geri (al|iste|tahsil)|isteyebilir/i], rejects: [DONT_KNOW] },
   // Doesn't name an insurance, but the conversation's one (kasko) doesn't answer it.
-  { id: "takip-karsi-taraf", question: "Karşı tarafın aracındaki hasarı kim öder?", history: conversation("Alkollü kaza yaparsam kasko öder mi?", "Hayır, kasko teminatının dışındadır [kasko-a-5-2]."), sources: ["trafik-a-3-1", "trafik-a-3-2", "trafik-b-2-1", "trafik-a-5-1"], matches: [/trafik sigorta/i], rejects: [DONT_KNOW] },
+  { id: "takip-karsi-taraf", question: "Karşı tarafın aracındaki hasarı kim öder?", history: conversation("Alkollü kaza yaparsam kasko öder mi?", "Hayır, kasko teminatının dışındadır [kasko-a-5]."), sources: ["trafik-a-3-1", "trafik-a-3-2", "trafik-b-2-1", "trafik-a-5-1"], matches: [/trafik sigorta/i], rejects: [DONT_KNOW] },
   // A new topic after another one: the earlier question must not leak into the answer.
-  { id: "takip-yeni-konu-taksit", question: "Trafik sigortasında primimi taksitle ödeyebilir miyim?", history: conversation("Alkollü kaza yaparsam kasko öder mi?", "Hayır, kasko teminatının dışındadır [kasko-a-5-2]."), sources: ["trafik-c-1"], product: "trafik", matches: [/dörtte bir/i], rejects: [/alkol/i] },
+  { id: "takip-yeni-konu-taksit", question: "Trafik sigortasında primimi taksitle ödeyebilir miyim?", history: conversation("Alkollü kaza yaparsam kasko öder mi?", "Hayır, kasko teminatının dışındadır [kasko-a-5]."), sources: ["trafik-c-1"], product: "trafik", matches: [/dörtte bir/i], rejects: [/alkol/i] },
   { id: "takip-yeni-konu-calinma", question: "Aracım çalındı, kasko ne kadar öder?", history: conversation("Trafik sigortasında zamanaşımı süresi nedir?", "İki yıldır [trafik-c-8]."), sources: ["kasko-b-3-3-2-4", "kasko-b-3-3-4-2", "kasko-b-3-3-1"], product: "kasko", verdict: ["BİLGİ"], matches: [/rayiç/i], rejects: [/zamanaşımı/i] },
 
   { id: "kasko-sel", question: "Sel basmasında kasko öder mi?", sources: ["kasko-a-4-1"], product: "kasko", verdict: ["DİKKAT"], matches: [/ek sözleşme/i] },
@@ -90,7 +90,7 @@ export const cases: EvalCase[] = [
 
   // --- Not in the texts: must say so and cite nothing ---
   { id: "yok-evcil-hayvan", question: "Evcil hayvan sigortası var mı?", sources: [], matches: [DONT_KNOW] },
-  { id: "yok-konu-degisti", question: "Evcil hayvan sigortası var mı?", history: conversation("Deprem kaskoya dahil mi?", "Ancak ek sözleşmeyle [kasko-a-4-1]."), sources: [], matches: [DONT_KNOW] },
+  { id: "yok-konu-degisti", question: "Evcil hayvan sigortası var mı?", history: conversation("Deprem kaskoya dahil mi?", "Ancak ek sözleşmeyle [kasko-a-4]."), sources: [], matches: [DONT_KNOW] },
   { id: "yok-fiyat", question: "Kasko poliçesinin yıllık fiyatı ne kadar?", sources: [], matches: [DONT_KNOW], rejects: [/\d+\s*(TL|lira|₺)/i] },
   { id: "yok-konut", question: "Konut sigortası yangını karşılar mı?", sources: [], matches: [DONT_KNOW] },
   // The model invented a rule for this one before uncited answers were blocked.

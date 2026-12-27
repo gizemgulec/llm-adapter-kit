@@ -3,6 +3,7 @@ import type { ChatTurn, LLMProvider, ToolCall, ToolDefinition } from "./types.js
 import type { RetrievedDocument, Retriever } from "./retriever.js";
 import type { Policy } from "./policyStore.js";
 import { DONT_KNOW_ANSWER, citedSources, formatDocuments } from "./ragPipeline.js";
+import { mergeParts } from "./articleParts.js";
 import { answerFormatFor, correctLabel } from "./answerFormat.js";
 import { runToolLoop, ToolLoopLimitError } from "./toolLoop.js";
 
@@ -52,11 +53,12 @@ export class PolicyAgent {
     history: ChatTurn[] = [],
     onTool: (name: string) => void = () => {}
   ): Promise<{ answer: string; sources: RetrievedDocument[] }> {
-    // Everything the tools returned for this question; only these can be cited.
+    // Everything the tools returned for this question; only these can be cited. Kept as parts, because two
+    // searches can find different parts of the same article.
     const found = new Map<string, RetrievedDocument>();
     const show = (docs: RetrievedDocument[]) => {
       docs.forEach((doc) => found.set(doc.id, doc));
-      return formatDocuments(docs);
+      return formatDocuments(mergeParts(docs));
     };
 
     const runTool = async (call: ToolCall): Promise<string> => {
@@ -95,7 +97,7 @@ export class PolicyAgent {
     }
 
     // The same rule as in RagPipeline: an answer that cites nothing it looked up is never shown.
-    const sources = citedSources(answer, [...found.values()]);
+    const sources = citedSources(answer, mergeParts([...found.values()]));
     if (sources.length === 0) {
       console.log("[Kaynaksız cevap gösterilmedi]:", answer);
       return { answer: DONT_KNOW_ANSWER, sources: [] };

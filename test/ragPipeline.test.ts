@@ -269,6 +269,16 @@ describe("RagPipeline", () => {
     });
   });
 
+  it("gives the model the parts of an article as one document, cited by the article's id", async () => {
+    const part = (n: number, content: string) => ({ ...doc, id: `kasko-a-5-${n}`, articleId: "kasko-a-5", content });
+    const provider = scriptedProvider("llm", [{ text: "Hayır [kasko-a-5].", model: "m" }]);
+    const retriever = retrieverReturning([part(2, "Alkol."), part(1, "Savaş.")]);
+    const { sources } = await new RagPipeline(provider, retriever).ask("Alkol?");
+    assert.match(promptOf(provider), /\[Kaynak: kasko-a-5\] .*\nSavaş\.\nAlkol\./);
+    assert.doesNotMatch(promptOf(provider), /kasko-a-5-\d/);
+    assert.deepEqual(sources.map((source) => source.id), ["kasko-a-5"]);
+  });
+
   it("askStream returns the sources and streams the answer", async () => {
     const provider = streamingProvider("llm", ["Evet [kasko-cam].", " Dahil."]);
     const { sources, answer } = await new RagPipeline(provider, retrieverReturning([doc])).askStream("Cam kırıldı?");

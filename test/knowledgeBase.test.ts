@@ -17,8 +17,8 @@ describe("chunkMarkdown", () => {
   it("makes one chunk per article, without the notes about the source", () => {
     const chunks = chunkMarkdown("kasko", file("## A.1 Konu\n\nBir.\n\n## B.3.1 Bildirim\n\nİki.\n\nÜç.\n"));
     assert.deepEqual(chunks, [
-      { id: "kasko-a-1", title: "Genel Şartlar A.1 Konu", content: "Bir." },
-      { id: "kasko-b-3-1", title: "Genel Şartlar B.3.1 Bildirim", content: "İki.\nÜç." },
+      { id: "kasko-a-1", articleId: "kasko-a-1", title: "Genel Şartlar A.1 Konu", content: "Bir." },
+      { id: "kasko-b-3-1", articleId: "kasko-b-3-1", title: "Genel Şartlar B.3.1 Bildirim", content: "İki.\nÜç." },
     ]);
   });
 
@@ -27,6 +27,7 @@ describe("chunkMarkdown", () => {
     const body = `## A.5 Hariç\n\n${intro}\n\na) ${"x".repeat(30)}\n\nb) ${"y".repeat(30)}\n`;
     const chunks = chunkMarkdown("k", file(body), 60);
     assert.deepEqual(chunks.map((chunk) => chunk.id), ["k-a-5-1", "k-a-5-2"]);
+    assert.deepEqual(chunks.map((chunk) => chunk.articleId), ["k-a-5", "k-a-5"]);
     assert.ok(chunks.every((chunk) => chunk.content.startsWith(intro)));
   });
 
@@ -50,7 +51,7 @@ describe("knowledge files", () => {
 });
 
 describe("loadKnowledge", () => {
-  const chunk = { id: "k-1", title: "T", content: "C" };
+  const chunk = { id: "k-1", articleId: "k-1", title: "T", content: "C" };
   const index: KnowledgeIndex = {
     model: "m",
     chunks: { "k-1": { hash: hashText(embeddingText(chunk)), vector: encodeVector([1, 0.5]) } },
