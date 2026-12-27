@@ -1,7 +1,7 @@
 /// <reference types="node" />
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { displayAnswer } from "../src/utils/answerText";
+import { displayAnswer, parseAnswer } from "../src/utils/answerText";
 
 describe("displayAnswer", () => {
   for (const [label, content, expected] of [
@@ -30,4 +30,42 @@ describe("displayAnswer", () => {
     assert.equal(displayAnswer("Hayır [kasko-a", true), "Hayır");
     assert.equal(displayAnswer("Hayır [kasko-a", false), "Hayır [kasko-a");
   });
+});
+
+describe("parseAnswer", () => {
+  for (const [label, verdict] of [["OLUMLU", "yes"], ["OLUMSUZ", "no"], ["DİKKAT", "caution"], ["BİLGİ", "info"]] as const) {
+    it(`splits off a ${label} headline`, () => {
+      assert.deepEqual(parseAnswer(`Açıklama [kasko-a-6].\n${label}: Kısa cevap.`, false), {
+        verdict,
+        headline: "Kısa cevap",
+        body: "Açıklama.",
+      });
+    });
+  }
+
+  for (const [where, content] of [
+    ["first", "OLUMSUZ: Ödemez [kasko-a-5-2].\nTeminat dışıdır [kasko-a-5-2]."],
+    ["first, with the explanation on the same line", "OLUMSUZ: Ödemez [kasko-a-5-2]. Teminat dışıdır [kasko-a-5-2]."],
+    ["last, on the same line", "Teminat dışıdır [kasko-a-5-2]. OLUMSUZ: Ödemez"],
+    ["last, with a misspelled label", "Teminat dışıdır [kasko-a-5-2].\nOLLUMSUZ: Ödemez"],
+  ] as const) {
+    it(`finds a headline that comes ${where}`, () => {
+      assert.deepEqual(parseAnswer(content, false), { verdict: "no", headline: "Ödemez", body: "Teminat dışıdır." });
+    });
+  }
+
+  it("shows the explanation while the headline hasn't arrived yet", () => {
+    assert.deepEqual(parseAnswer("Karşılanır [kasko-a-6]. Ayrıca [kas", true), { headline: "", body: "Karşılanır. Ayrıca" });
+  });
+
+  it("shows a headline that is too long as text", () => {
+    const text = "Kasko hasarını öğrendiğin tarihten itibaren en geç beş iş günü içinde sigortacına bildirmelisin";
+    assert.deepEqual(parseAnswer(`BİLGİ: ${text}.`, false), { headline: "", body: text });
+  });
+
+  for (const text of ["Bu konuda bilgim yok.", "Olumlu: değil", "Açıklama.\nOLUMLU:"]) {
+    it(`leaves ${JSON.stringify(text)} as it is`, () => {
+      assert.deepEqual(parseAnswer(text, false), { headline: "", body: text });
+    });
+  }
 });

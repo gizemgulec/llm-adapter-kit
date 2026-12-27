@@ -18,7 +18,8 @@ function problemWith(question: string): string {
 // The state of the conversation, including the question being typed.
 export function useChat() {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
-  // The policy the questions are about, or undefined for the general terms.
+  // The policy the questions are about, or undefined for the general terms. The app offers the choice only
+  // before the first question, so answers about one policy never reach questions about another.
   const [policyId, setPolicyId] = useState<string>();
   const [question, setQuestion] = useState("");
   const [loading, setLoading] = useState(false);
@@ -28,8 +29,8 @@ export function useChat() {
   const updateMessage = (id: number, update: (message: ChatMessage) => ChatMessage) =>
     setMessages((previous) => previous.map((message) => (message.id === id ? update(message) : message)));
 
-  const ask = async () => {
-    const normalizedQuestion = question.trim();
+  const ask = async (text: string) => {
+    const normalizedQuestion = text.trim();
     const problem = problemWith(normalizedQuestion);
     setInputError(problem);
     if (problem) return;
@@ -71,12 +72,5 @@ export function useChat() {
     setInputError("");
   };
 
-  // Starts a new conversation, so answers about one policy don't end up in questions about another.
-  const selectPolicy = (id: string | undefined) => {
-    if (id === policyId) return;
-    setPolicyId(id);
-    newChat();
-  };
-
-  return { messages, policyId, selectPolicy, question, setQuestion, loading, inputError, ask, newChat };
+  return { messages, policyId, setPolicyId, question, setQuestion, loading, inputError, ask, newChat };
 }

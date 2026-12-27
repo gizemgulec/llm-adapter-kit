@@ -1,3 +1,4 @@
+import { onlyGrounded } from "../src/domain/llm/ragPipeline.js";
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { DONT_KNOW_ANSWER, RagPipeline, citedSources } from "../src/domain/llm/ragPipeline.js";
@@ -46,6 +47,15 @@ describe("RagPipeline", () => {
       const result = await new RagPipeline(provider, retrieverReturning([doc])).ask("?");
       assert.deepEqual(result, { answer: DONT_KNOW_ANSWER, sources: [] });
       assert.deepEqual(await streamed(["Genel şartlara ", "göre evet."]), [DONT_KNOW_ANSWER]);
+    });
+
+    it("don't delay the explanation, only the last line, whose label may need correcting", async () => {
+      const chunks = ["Ödenmez [kasko-cam].", " Hiç.", "\nOLUM", "LU: Kasko", " ödemez"];
+      assert.deepEqual(await collect(onlyGrounded(streamOf(chunks), [doc])), [
+        "Ödenmez [kasko-cam].",
+        " Hiç.",
+        "\nOLUMSUZ: Kasko ödemez",
+      ]);
     });
 
     it("include answers that cite a document that wasn't retrieved", async () => {
@@ -248,3 +258,7 @@ describe("RagPipeline", () => {
     assert.deepEqual(await collect(answer), ["Evet [kasko-cam].", " Dahil."]);
   });
 });
+
+async function* streamOf(chunks: string[]): AsyncIterable<string> {
+  yield* chunks;
+}

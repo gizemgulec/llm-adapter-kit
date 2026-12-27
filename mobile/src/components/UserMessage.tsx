@@ -1,5 +1,6 @@
 import { StyleSheet, Text, View } from "react-native";
 import { colors } from "../colors";
+import { fonts } from "../fonts";
 
 export function UserMessage({ content }: { content: string }) {
   return (
@@ -13,12 +14,12 @@ const styles = StyleSheet.create({
   bubble: {
     alignSelf: "flex-end",
     maxWidth: "85%",
-    backgroundColor: colors.dark,
-    borderRadius: 16,
-    borderBottomRightRadius: 4,
-    paddingVertical: 10,
-    paddingHorizontal: 14,
-    marginTop: 16,
+    backgroundColor: colors.navy,
+    borderRadius: 20,
+    borderBottomRightRadius: 6,
+    paddingVertical: 12,
+    paddingHorizontal: 18,
+    marginTop: 14,
   },
-  text: { color: colors.surface, fontSize: 16, lineHeight: 22 },
+  text: { fontFamily: fonts.medium, color: colors.surface, fontSize: 16, lineHeight: 22 },
 });

@@ -97,9 +97,15 @@ Everything in `src/domain/llm/` depends only on the provider interfaces in `type
     - The mobile app hides the citation tags when it renders an answer (`displayAnswer` in `mobile/src/utils/answerText.ts`). The message keeps the original text, so history still carries the citations. It recognizes only ids that contain a hyphen, so give new docs hyphenated ASCII ids.
     - Parts of the same article share a title, and the app shows them under one heading (`groupSources` in `mobile/src/utils/groupSources.ts`).
     - In testing, the model cited its document in every answer where a document was retrieved.
+- **Answer format** (`answerFormat.ts`): `RagPipeline` and `PolicyAgent` ask for a short explanation, then a last line with a labelled headline, `OLUMSUZ: Genellikle ödemez` (or `OLUMLU`, `DİKKAT`, `BİLGİ`). The app shows the headline on top. Keep it last: written first, it contradicted the explanation in testing.
+  - `answerFormatFor(question)` offers only `BİLGİ` for questions about a fact ("kaç gün", "ne olur"), recognized by the code (`asksForFact`): flash-lite often chose the wrong label for them. A follow-up like "Peki kasko?" counts as the kind of question before it. `correctLabel` turns `OLUMLU` into `OLUMSUZ` when the headline is negative; for that, `onlyGrounded` streams later lines only once they are complete.
+  - The RAG prompt lists the ids that may be cited. Without the list, the model made up `kasko-a-4-5` from item 4.5, and the correct answer was hidden as uncited.
+  - The API returns this line as part of the answer. The app splits it off (`parseAnswer` in `mobile/src/utils/answerText.ts`) and shows the label as an icon; an answer without a label is shown as plain text. The labels are duplicated there: keep them in sync.
+  - The evals fail an answer that has no label, and check the label itself in cases with `verdict`.
 - **Mobile app** (`mobile/`): `App.tsx` only puts the screen together. Add new code to the matching place in `mobile/src/`, with each component's styles in its own file:
-  - `components/`: the screen's parts. `MessageList` also controls the automatic scrolling.
-  - `hooks/useChat.ts`: the conversation, the selected policy, the question being typed, and its validation. Selecting another policy starts a new conversation, so answers about one policy don't reach questions about another.
+  - `components/`: the screen's parts. `Home` is shown before the first question, `ChatHeader` and `MessageList` after it. `MessageList` also controls the automatic scrolling. Icons (`icons.tsx`) and the car are drawn with `react-native-svg`.
+  - `fonts.ts`: the Figtree weights. Set `fontFamily` from it, not `fontWeight`: each weight is a separate font.
+  - `hooks/useChat.ts`: the conversation, the selected policy, the question being typed, and its validation. A policy can be chosen only before the first question, so answers about one policy don't reach questions about another.
   - `hooks/usePolicies.ts`: the policies from `GET /policies`. `PolicyPicker` shows them, says that a selected policy is only a sample, and offers a retry when loading fails; without a policy the app works as before.
   - `api/askStream.ts`: the request to the backend, reading the stream, and the timeout.
   - `test/`: tests for `utils/` and `api/`. `askStream.test.ts` replaces `expo/fetch`, which needs a device, with a fake. Components and `useChat` have no tests, so check changes to them in the simulator.
@@ -113,7 +119,7 @@ Everything in `src/domain/llm/` depends only on the provider interfaces in `type
     - Only searching with the previous question pushed the previous topic's documents into unrelated questions; no threshold separated the two cases. Added documents reach the model but aren't shown unless cited.
     - If the question alone finds nothing, search with each of the last 3 questions prepended and use the newest one that finds documents. It looks further back because of cases like kasko → evcil hayvan (no docs) → "Ya alkollüysem?", where the topic is two questions back.
     - An LLM rewrite of the question was more accurate but added ~13s per follow-up.
-  - The mobile app sends only completed exchanges (a failed answer and its question are left out) and keeps the last 10 messages. "Yeni sohbet" clears the conversation.
+  - The mobile app sends only completed exchanges (a failed answer and its question are left out) and keeps the last 10 messages. The back button and "Yeni sohbet" both clear the conversation.
 - **Access limits** (`createApp(services, { allowedOrigins, maxQuestionsPerMinute })` in `server/routes.ts`):
   - Each IP address may ask `MAX_QUESTIONS_PER_MINUTE` (10) questions, over `/ask` and `/ask/stream` together (`express-rate-limit`). Beyond that the server returns 429 with a Turkish message, which the mobile app shows. Rejected and invalid requests count too; `/health` isn't limited.
   - Counts are in memory: they reset on restart and aren't shared between server instances.

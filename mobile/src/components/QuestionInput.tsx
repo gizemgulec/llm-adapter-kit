@@ -1,5 +1,6 @@
 import { StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
 import { colors } from "../colors";
+import { fonts } from "../fonts";
 import { MAX_QUESTION_LENGTH } from "../limits";
 
 type Props = {
@@ -7,11 +8,13 @@ type Props = {
   onChange: (value: string) => void;
   onSubmit: () => void;
   placeholder: string;
+  // A short text under the input.
+  note?: string | undefined;
   loading: boolean;
   error: string;
 };
 
-export function QuestionInput({ value, onChange, onSubmit, placeholder, loading, error }: Props) {
+export function QuestionInput({ value, onChange, onSubmit, placeholder, note, loading, error }: Props) {
   return (
     <View style={styles.bar}>
       {error !== "" && <Text style={styles.error}>{error}</Text>}
@@ -29,47 +32,62 @@ export function QuestionInput({ value, onChange, onSubmit, placeholder, loading,
           style={[styles.button, loading && styles.buttonDisabled]}
           onPress={onSubmit}
           disabled={loading}
+          accessibilityRole="button"
         >
           <Text style={styles.buttonText}>{loading ? "…" : "Sor"}</Text>
         </TouchableOpacity>
       </View>
-      <Text style={styles.characterCount}>
-        {value.length}/{MAX_QUESTION_LENGTH}
-      </Text>
+      <View style={styles.footer}>
+        <Text style={styles.note}>{note}</Text>
+        <Text style={styles.characterCount}>
+          {value.length}/{MAX_QUESTION_LENGTH}
+        </Text>
+      </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   bar: {
-    borderTopWidth: 1,
-    borderTopColor: "#e5e5e5",
     backgroundColor: colors.surface,
-    paddingHorizontal: 16,
-    paddingTop: 10,
+    borderTopLeftRadius: 28,
+    borderTopRightRadius: 28,
+    paddingHorizontal: 18,
+    paddingTop: 16,
     paddingBottom: 6,
   },
-  error: { color: colors.accent, marginBottom: 6, fontSize: 14 },
-  row: { flexDirection: "row", alignItems: "flex-end", gap: 8 },
+  error: { fontFamily: fonts.medium, color: colors.accent, marginBottom: 8, fontSize: 14 },
+  row: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    borderWidth: 1.5,
+    borderColor: colors.outline,
+    borderRadius: 20,
+    paddingLeft: 16,
+    paddingRight: 7,
+    paddingVertical: 7,
+  },
   input: {
     flex: 1,
-    backgroundColor: colors.background,
-    borderRadius: 12,
-    paddingHorizontal: 14,
-    paddingVertical: 10,
+    fontFamily: fonts.medium,
     fontSize: 16,
+    color: colors.text,
     maxHeight: 120,
-    borderWidth: 1,
-    borderColor: "#ddd",
+    paddingTop: 6,
+    paddingBottom: 6,
   },
   button: {
+    minWidth: 70,
+    minHeight: 50,
     backgroundColor: colors.accent,
-    borderRadius: 12,
-    paddingVertical: 12,
-    paddingHorizontal: 18,
+    borderRadius: 16,
     alignItems: "center",
+    justifyContent: "center",
   },
   buttonDisabled: { opacity: 0.6 },
-  buttonText: { color: colors.surface, fontSize: 16, fontWeight: "600" },
-  characterCount: { alignSelf: "flex-end", color: colors.muted, fontSize: 12, marginTop: 4 },
+  buttonText: { fontFamily: fonts.bold, color: colors.surface, fontSize: 17 },
+  footer: { flexDirection: "row", gap: 12, marginTop: 8, paddingHorizontal: 6 },
+  note: { flex: 1, fontFamily: fonts.medium, color: colors.muted, fontSize: 13 },
+  characterCount: { fontFamily: fonts.medium, color: colors.muted, fontSize: 13 },
 });

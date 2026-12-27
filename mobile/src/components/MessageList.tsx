@@ -2,15 +2,9 @@ import { useLayoutEffect, useRef } from "react";
 import { ScrollView, StyleSheet } from "react-native";
 import type { ChatMessage } from "../types";
 import { AssistantMessage } from "./AssistantMessage";
-import { EmptyChat } from "./EmptyChat";
 import { UserMessage } from "./UserMessage";
 
-type Props = {
-  messages: ChatMessage[];
-  hasPolicy: boolean;
-};
-
-export function MessageList({ messages, hasPolicy }: Props) {
+export function MessageList({ messages }: { messages: ChatMessage[] }) {
   const scrollRef = useRef<ScrollView>(null);
   // Off once the user opens or closes a source, so the list doesn't jump away from what they're reading.
   // On again with the next question.
@@ -33,7 +27,6 @@ export function MessageList({ messages, hasPolicy }: Props) {
       }}
       keyboardShouldPersistTaps="handled"
     >
-      {messages.length === 0 && <EmptyChat hasPolicy={hasPolicy} />}
       {messages.map((message) =>
         message.role === "user" ? (
           <UserMessage key={message.id} content={message.content} />
@@ -46,5 +39,5 @@ export function MessageList({ messages, hasPolicy }: Props) {
 }
 
 const styles = StyleSheet.create({
-  content: { paddingHorizontal: 20, paddingBottom: 12 },
+  content: { paddingHorizontal: 18, paddingTop: 6, paddingBottom: 16 },
 });
