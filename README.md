@@ -2,6 +2,8 @@
 
 # llm-adapter-kit 🧩
 
+[![CI](https://github.com/gizemgulec/llm-adapter-kit/actions/workflows/ci.yml/badge.svg)](https://github.com/gizemgulec/llm-adapter-kit/actions/workflows/ci.yml)
+
 Hey! 👋 This is a little project I built to really *understand* how to work with LLMs in a clean, provider-agnostic way — not just call an API and hope for the best.
 
 The idea: build an AI layer that doesn't lock you into a single provider and doesn't make things up. Then wire it all the way up to a real mobile app, **Sigorta AI** ("Insurance AI").
