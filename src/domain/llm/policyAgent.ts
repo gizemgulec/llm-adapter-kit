@@ -67,7 +67,7 @@ export class PolicyAgent {
         case "searchTerms": {
           const query = call.args["query"];
           if (typeof query !== "string" || !query.trim()) return "searchTerms için query (string) gerekli.";
-          const docs = await this.retriever.retrieve(query.trim(), DOCUMENTS_PER_SEARCH);
+          const docs = await this.retriever.retrieve(query.trim(), { topN: DOCUMENTS_PER_SEARCH });
           return docs.length > 0 ? show(docs) : "Genel şartlarda bu konuda bir madde bulunamadı.";
         }
         default:

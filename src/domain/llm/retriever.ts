@@ -26,6 +26,13 @@ export const MIN_RELEVANCE_SCORE = 0.67;
 // öder mi?" the article that answers it ranks 7th.
 export const MAX_DOCUMENTS = 8;
 
+export interface RetrieveOptions {
+  topN?: number;
+  minScore?: number;
+  // Searches only the documents whose id starts with this, e.g. "trafik-".
+  idPrefix?: string;
+}
+
 // Semantic search: embeds the question and returns the documents closest to it in meaning.
 export class Retriever {
   private readonly timeoutMs: number;
@@ -40,11 +47,11 @@ export class Retriever {
 
   async retrieve(
     question: string,
-    topN = MAX_DOCUMENTS,
-    minScore = MIN_RELEVANCE_SCORE
+    { topN = MAX_DOCUMENTS, minScore = MIN_RELEVANCE_SCORE, idPrefix = "" }: RetrieveOptions = {}
   ): Promise<RetrievedDocument[]> {
     const questionVector = await this.embed(question);
     return this.documents
+      .filter((doc) => doc.id.startsWith(idPrefix))
       .map(({ vector, ...doc }) => ({ ...doc, score: cosineSimilarity(questionVector, vector) }))
       .filter((doc) => doc.score >= minScore)
       .sort((a, b) => b.score - a.score)

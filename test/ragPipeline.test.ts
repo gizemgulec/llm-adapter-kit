@@ -2,7 +2,7 @@ import { onlyGrounded } from "../src/domain/llm/ragPipeline.js";
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { DONT_KNOW_ANSWER, RagPipeline, citedSources } from "../src/domain/llm/ragPipeline.js";
-import type { Retriever, RetrievedDocument } from "../src/domain/llm/retriever.js";
+import type { RetrieveOptions, Retriever, RetrievedDocument } from "../src/domain/llm/retriever.js";
 import { collect, scriptedProvider, silenceLogs, streamingProvider } from "./helpers.js";
 
 silenceLogs();
@@ -234,6 +234,24 @@ describe("RagPipeline", () => {
       // "Cam?" is 4 questions back, so it's not used
       assert.deepEqual(queries.slice(2).sort(), ["A?\nMuafiyet?", "B?\nMuafiyet?", "C?\nMuafiyet?"]);
       assert.ok(!queries.some((query) => query.includes("Cam?")));
+    });
+
+    it("searches every time only in the insurance of the conversation, unless the question names one", async () => {
+      const prefixesFor = async (question: string, found: RetrievedDocument[]) => {
+        const prefixes: (string | undefined)[] = [];
+        const retriever = {
+          retrieve: async (_query: string, options: RetrieveOptions = {}) => {
+            prefixes.push(options.idPrefix);
+            return found;
+          },
+        } as unknown as Retriever;
+        const twoQuestions = [...history, ...history];
+        await new RagPipeline(streamingProvider("llm", ["ok"]), retriever).askStream(question, twoQuestions);
+        return prefixes;
+      };
+      assert.deepEqual(await prefixesFor("Muafiyet var mı?", [doc]), ["kasko-", "kasko-"]);
+      assert.deepEqual(await prefixesFor("Muafiyet var mı?", []), ["kasko-", "kasko-", "kasko-", "kasko-"]);
+      assert.deepEqual(await prefixesFor("Peki trafik sigortası?", [doc]), [undefined, undefined]);
     });
 
     it("searches only once when there is no history", async () => {
