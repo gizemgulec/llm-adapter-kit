@@ -10,9 +10,9 @@ silenceLogs();
 
 // Each document gets its own axis, so a question's similarity to it is easy to control.
 const documents: EmbeddedChunk[] = [
-  { id: "cam", title: "Cam", content: "c", vector: [1, 0, 0] },
-  { id: "hasar", title: "Hasar", content: "h", vector: [0, 1, 0] },
-  { id: "trafik", title: "Trafik", content: "t", vector: [0, 0, 1] },
+  { id: "cam", articleId: "cam", title: "Cam", content: "c", vector: [1, 0, 0] },
+  { id: "hasar", articleId: "hasar", title: "Hasar", content: "h", vector: [0, 1, 0] },
+  { id: "trafik", articleId: "trafik", title: "Trafik", content: "t", vector: [0, 0, 1] },
 ];
 
 function embedderReturning(vector: number[], errors: Error[] = []) {
@@ -34,7 +34,7 @@ const ids = (docs: { id: string }[]) => docs.map((doc) => doc.id);
 describe("Retriever", () => {
   it("returns the document the question is about, without its vector", async () => {
     const [doc, ...rest] = await new Retriever(embedderReturning([1, 0, 0]).embedder, documents).retrieve("q");
-    assert.deepEqual(doc, { id: "cam", title: "Cam", content: "c", score: 1 });
+    assert.deepEqual(doc, { id: "cam", articleId: "cam", title: "Cam", content: "c", score: 1 });
     assert.deepEqual(rest, []);
   });
 

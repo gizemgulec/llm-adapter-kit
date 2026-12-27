@@ -2,6 +2,7 @@
 import type { ChatTurn, CompletionInput, LLMProvider, TaskType } from "./types.js";
 import type { Retriever, RetrievedDocument } from "./retriever.js";
 import { answerFormatFor, correctLabel } from "./answerFormat.js";
+import { mergeParts } from "./articleParts.js";
 import { insuranceOfFollowUp } from "./conversationTopic.js";
 
 // Shown when the documents don't answer the question.
@@ -157,7 +158,7 @@ export class RagPipeline {
     history: ChatTurn[]
   ): Promise<{ input: CompletionInput; sources: RetrievedDocument[] }> {
     // --- 1. RETRIEVAL: Find the most relevant documents (now multiple) ---
-    const docs = await this.findDocuments(question, history);
+    const docs = mergeParts(await this.findDocuments(question, history));
     console.log(`[Bulunan belge sayısı]: ${docs.length}`);
     docs.forEach((doc) => console.log(`  Kaynak: ${doc.id}`));
 

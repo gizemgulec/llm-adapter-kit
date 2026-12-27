@@ -3,6 +3,7 @@
 
 export interface KnowledgeChunk {
   id: string; // e.g. "kasko-a-5-2": file, article, and part if the article was split
+  articleId: string; // e.g. "kasko-a-5": the same for all parts of an article
   title: string; // e.g. "Kara Araçları Kasko Sigortası Genel Şartları A.5 Teminat Dışında Kalan Zararlar"
   content: string;
 }
@@ -23,6 +24,7 @@ export function chunkMarkdown(prefix: string, markdown: string, maxLength = MAX_
     const parts = packParagraphs(paragraphs, maxLength);
     return parts.map((content, i) => ({
       id: parts.length > 1 ? `${id}-${i + 1}` : id,
+      articleId: id,
       title: `${documentTitle} ${heading}`,
       content,
     }));

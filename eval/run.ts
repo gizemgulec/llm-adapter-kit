@@ -9,6 +9,7 @@ import "dotenv/config";
 import { AsyncLocalStorage } from "node:async_hooks";
 import { createServices } from "../server/rag.js";
 import { citedSources } from "../src/domain/llm/ragPipeline.js";
+import type { RetrievedDocument } from "../src/domain/llm/retriever.js";
 import { cases, type EvalCase } from "./cases.js";
 import { checkAnswer } from "./check.js";
 
@@ -72,8 +73,8 @@ async function runCase(testCase: EvalCase): Promise<Result> {
 
       const problems = checkAnswer(testCase, {
         answer,
-        retrieved: sources.map((doc) => doc.id),
-        cited: citedSources(answer, sources).map((doc) => doc.id),
+        retrieved: partIds(sources),
+        cited: partIds(citedSources(answer, sources)),
       });
       return finish(problems.length === 0 ? "pass" : "fail", [...problems, `cevap: ${answer.trim()}`]);
     } catch (err) {
@@ -81,6 +82,9 @@ async function runCase(testCase: EvalCase): Promise<Result> {
     }
   });
 }
+
+// The cases name parts, not whole articles: the text shown to the user must contain the part with the answer.
+const partIds = (docs: RetrievedDocument[]) => docs.flatMap((doc) => doc.parts ?? [doc.id]);
 
 const ICONS = { pass: "✅", fail: "❌", error: "⚠️ " };
 const results: Result[] = [];

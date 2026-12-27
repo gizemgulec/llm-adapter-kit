@@ -56,6 +56,13 @@ describe("PolicyAgent", () => {
     assert.deepEqual(sources.map((source) => source.id), [policy.id]);
   });
 
+  it("joins the parts of an article found by two searches", async () => {
+    const part = (n: number) => ({ ...article, id: `kasko-a-4-${n}`, articleId: "kasko-a-4", content: `Parça ${n}` });
+    const retriever = { retrieve: async (query: string) => [part(Number(query))] } as unknown as Retriever;
+    const { sources } = await ask([calls(search("2")), calls(search("1")), text("Evet [kasko-a-4].")], retriever);
+    assert.deepEqual(sources.map((source) => source.content), ["Parça 1\nParça 2"]);
+  });
+
   it("doesn't let the model choose the policy", async () => {
     assert.deepEqual(policyTools.find((tool) => tool.name === "getMyPolicy")?.parameters["properties"], {});
     const other = { ...myPolicy, args: { policyId: "police-ornek-trafik" } };
