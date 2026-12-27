@@ -2,7 +2,7 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { mergeParts } from "../src/domain/llm/articleParts.js";
 import { readChunks } from "../src/domain/llm/knowledgeBase.js";
-import type { RetrievedDocument } from "../src/domain/llm/retriever.js";
+import type { RetrievedDocument } from "../src/domain/llm/documents.js";
 
 const INTRO = "Rücu nedenleri:";
 const part = (n: number, content: string, score = 0.7): RetrievedDocument => ({

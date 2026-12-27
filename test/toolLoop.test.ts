@@ -1,6 +1,6 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import type { ToolDefinition } from "../src/domain/llm/types.js";
+import type { ToolDefinition } from "../src/domain/llm/llmProvider.js";
 import { MAX_TURNS, runToolLoop, ToolLoopLimitError } from "../src/domain/llm/toolLoop.js";
 import { scriptedProvider, silenceLogs } from "./helpers.js";
 

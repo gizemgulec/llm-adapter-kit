@@ -1,11 +1,11 @@
-// src/domain/llm/adapters/jsonPolicyStore.ts
 import { readFileSync } from "node:fs";
-import type { Policy, PolicyStore } from "../policyStore.js";
+import type { PolicyStore } from "../policyStore.js";
+import type { Policy } from "../policy.js";
 
 // Made-up policies for trying out questions about "my policy". There is no login and no real policy
 // data, so they contain nothing about a person. The product names and additional coverages follow
 // the general terms in knowledge/ (kasko A.1 and A.4).
-export const SAMPLE_POLICIES_URL = new URL("../../../../data/sample-policies.json", import.meta.url);
+const SAMPLE_POLICIES_URL = new URL("../../../../data/sample-policies.json", import.meta.url);
 
 // Reads policies from a JSON file once, and fails right away if the file is wrong.
 export class JsonPolicyStore implements PolicyStore {

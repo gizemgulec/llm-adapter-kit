@@ -1,9 +1,11 @@
-import { onlyGrounded } from "../src/domain/llm/ragPipeline.js";
+import { onlyGrounded } from "../src/domain/llm/groundedAnswer.js";
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { ProviderTimeoutError } from "../src/domain/llm/errors.js";
-import { DONT_KNOW_ANSWER, RagPipeline, citedSources } from "../src/domain/llm/ragPipeline.js";
-import type { RetrieveOptions, Retriever, RetrievedDocument } from "../src/domain/llm/retriever.js";
+import { DONT_KNOW_ANSWER, citedSources } from "../src/domain/llm/citations.js";
+import { RagPipeline } from "../src/domain/llm/ragPipeline.js";
+import type { RetrieveOptions, Retriever } from "../src/domain/llm/retriever.js";
+import type { RetrievedDocument } from "../src/domain/llm/documents.js";
 import { collect, httpError, scriptedProvider, silenceLogs, streamingProvider } from "./helpers.js";
 
 silenceLogs();

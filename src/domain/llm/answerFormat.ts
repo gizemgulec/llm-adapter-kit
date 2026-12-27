@@ -1,9 +1,8 @@
-// src/domain/llm/answerFormat.ts
 // How an answer ends: one line with a label and a short headline, such as "OLUMSUZ: Genellikle ödemez".
 // The app shows it above the explanation, with the label as an icon (mobile/src/utils/answerText.ts reads the
 // same labels: keep them in sync). The model writes it last because it decides better after explaining: when
 // it came first, "Süreyi henüz kaçırmadınız" stood above an explanation that said the deadline had passed.
-import type { ChatTurn } from "./types.js";
+import type { ChatTurn } from "./chatTurn.js";
 
 export type Verdict = "OLUMLU" | "OLUMSUZ" | "DİKKAT" | "BİLGİ";
 

@@ -1,22 +1,13 @@
 // src/domain/llm/retriever.ts
-import type { EmbeddingProvider } from "./types.js";
-import type { EmbeddedChunk } from "./knowledgeBase.js";
-import { cosineSimilarity } from "./embeddings.js";
+import type { EmbeddingProvider } from "./embeddingProvider.js";
+import type { EmbeddedChunk, RetrievedDocument } from "./documents.js";
+import { cosineSimilarity } from "./cosineSimilarity.js";
 import { ProviderUnavailableError, describeError } from "./errors.js";
 import { withRetry } from "./retry.js";
 import { withTimeout } from "./timeout.js";
 
 // Time limit for one embedding call. Embeddings are much faster than generating an answer.
 export const EMBEDDING_TIMEOUT_MS = 10_000;
-
-export interface RetrievedDocument {
-  id: string;
-  title: string;
-  content: string;
-  score: number;
-  articleId?: string; // set on search results: the article this is (a part of)
-  parts?: string[]; // set by mergeParts: the ids of the parts this document was joined from
-}
 
 // Only filters out clearly unrelated questions; the model decides whether the documents really
 // answer the question. No threshold separates the two: measured with gemini-embedding-001 on 38

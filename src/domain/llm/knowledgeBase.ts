@@ -1,7 +1,7 @@
-// src/domain/llm/knowledgeBase.ts
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
-import { chunkMarkdown, type KnowledgeChunk } from "./chunking.js";
+import { chunkMarkdown } from "./chunking.js";
+import type { EmbeddedChunk, KnowledgeChunk } from "./documents.js";
 
 // The knowledge base: official general terms, stored as Markdown in knowledge/ (each file names its source).
 // The embeddings are computed ahead of time by `npm run ingest` and stored in knowledge/index.json,
@@ -15,8 +15,6 @@ export interface KnowledgeIndex {
   // By chunk id. `hash` identifies the embedded text; `vector` is base64 of little-endian float32 values.
   chunks: Record<string, { hash: string; vector: string }>;
 }
-
-export type EmbeddedChunk = KnowledgeChunk & { vector: number[] };
 
 export function readChunks(): KnowledgeChunk[] {
   return KNOWLEDGE_FILES.flatMap((name) =>

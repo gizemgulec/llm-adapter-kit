@@ -1,10 +1,11 @@
-// src/domain/llm/policyAgent.ts
-import type { ChatTurn, LLMProvider, ToolCall, ToolDefinition } from "./types.js";
-import type { RetrievedDocument, Retriever } from "./retriever.js";
-import type { Policy } from "./policyStore.js";
-import { DONT_KNOW_ANSWER, citedSources, formatDocuments } from "./ragPipeline.js";
-import { mergeParts } from "./articleParts.js";
 import { answerFormatFor, keepFirstLabel } from "./answerFormat.js";
+import { mergeParts } from "./articleParts.js";
+import type { ChatTurn } from "./chatTurn.js";
+import { DONT_KNOW_ANSWER, citedSources, formatDocuments } from "./citations.js";
+import type { Answer, RetrievedDocument } from "./documents.js";
+import type { Policy } from "./policy.js";
+import type { LLMProvider, ToolCall, ToolDefinition } from "./llmProvider.js";
+import type { Retriever } from "./retriever.js";
 import { runToolLoop, ToolLoopLimitError } from "./toolLoop.js";
 
 // Fewer than RagPipeline's MAX_DOCUMENTS: the model writes a focused query and can search again.
@@ -52,7 +53,7 @@ export class PolicyAgent {
     policy: Policy,
     history: ChatTurn[] = [],
     onTool: (name: string) => void = () => {}
-  ): Promise<{ answer: string; sources: RetrievedDocument[] }> {
+  ): Promise<Answer> {
     // Everything the tools returned for this question; only these can be cited. Kept as parts, because two
     // searches can find different parts of the same article.
     const found = new Map<string, RetrievedDocument>();

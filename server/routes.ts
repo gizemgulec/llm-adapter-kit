@@ -4,10 +4,12 @@
 import express, { type Request } from "express";
 import cors from "cors";
 import { ipKeyGenerator, rateLimit } from "express-rate-limit";
-import { citedSources, type RagPipeline } from "../src/domain/llm/ragPipeline.js";
+import { citedSources } from "../src/domain/llm/citations.js";
+import { type RagPipeline } from "../src/domain/llm/ragPipeline.js";
 import type { PolicyAgent } from "../src/domain/llm/policyAgent.js";
-import type { Policy, PolicyStore } from "../src/domain/llm/policyStore.js";
-import type { ChatTurn } from "../src/domain/llm/types.js";
+import type { Policy } from "../src/domain/llm/policy.js";
+import type { PolicyStore } from "../src/domain/llm/policyStore.js";
+import type { ChatTurn } from "../src/domain/llm/chatTurn.js";
 import { ProviderUnavailableError } from "../src/domain/llm/errors.js";
 
 export const MAX_QUESTION_LENGTH = 1000;

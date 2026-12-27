@@ -1,12 +1,6 @@
-// src/domain/llm/chunking.ts
 // Splits a knowledge file (knowledge/*.md) into the pieces that are embedded and retrieved.
 
-export interface KnowledgeChunk {
-  id: string; // e.g. "kasko-a-5-2": file, article, and part if the article was split
-  articleId: string; // e.g. "kasko-a-5": the same for all parts of an article
-  title: string; // e.g. "Kara Araçları Kasko Sigortası Genel Şartları A.5 Teminat Dışında Kalan Zararlar"
-  content: string;
-}
+import type { KnowledgeChunk } from "./documents.js";
 
 // Long articles cover many topics, which blurs their embedding; very short parts lose context.
 export const MAX_CHUNK_LENGTH = 1000;

@@ -1,9 +1,8 @@
-// src/domain/llm/conversationTopic.ts
 // Which insurance a follow-up is about when it doesn't say so. After a conversation about compulsory
 // traffic insurance, "Sigorta parayı benden geri ister mi?" also finds kasko articles. The prompt tells
 // the model to stay with the insurance of the conversation, but it often explained both, and got the kasko
 // article wrong. So the other insurance's articles aren't searched at all.
-import type { ChatTurn } from "./types.js";
+import type { ChatTurn } from "./chatTurn.js";
 
 export type Insurance = "kasko" | "trafik";
 

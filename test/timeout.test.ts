@@ -5,7 +5,7 @@ import { withRetry } from "../src/domain/llm/retry.js";
 import { ProviderTimeoutError, ProviderUnavailableError } from "../src/domain/llm/errors.js";
 import { FallbackProvider } from "../src/domain/llm/fallbackProvider.js";
 import { Retriever } from "../src/domain/llm/retriever.js";
-import type { LLMProvider } from "../src/domain/llm/types.js";
+import type { LLMProvider } from "../src/domain/llm/llmProvider.js";
 import { collect, hangingProvider, scriptedProvider, silenceLogs, streamingProvider } from "./helpers.js";
 
 silenceLogs();

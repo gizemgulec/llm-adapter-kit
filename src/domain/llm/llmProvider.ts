@@ -1,5 +1,3 @@
-// src/domain/llm/types.ts
-
 // A tool the model may call. `parameters` is a JSON Schema object describing the arguments.
 export interface ToolDefinition {
   name: string;
@@ -23,9 +21,6 @@ export type Message =
   | { role: "assistant"; content: string; toolCalls?: ToolCall[] }
   | { role: "tool"; name: string; content: string; toolCallId?: string };
 
-// A finished turn of an earlier exchange in a conversation (text only, no tool calls).
-export type ChatTurn = { role: "user" | "assistant"; content: string };
-
 // How demanding a request is. TaskRouter uses it to choose the model.
 export type TaskType = "cheap" | "reasoning";
 
@@ -48,7 +43,7 @@ export interface CompletionResult {
   toolCalls?: ToolCall[];
 }
 
-// The only interface the upper layer (UI/hook) knows about.
+// The only thing the application layer knows about a language model.
 // It does not know which provider is in use; this is the heart of the adapter pattern.
 export interface LLMProvider {
   readonly name: string;
@@ -56,16 +51,4 @@ export interface LLMProvider {
   // Streams the text answer chunk by chunk. Text only: tool calls are not streamed,
   // so use complete() for tool-calling flows.
   stream(input: CompletionInput): AsyncIterable<string>;
-}
-
-// What a text is embedded for. Questions and the documents that answer them are worded differently,
-// and embedding models can take that into account.
-export type EmbeddingPurpose = "question" | "document";
-
-// Turns text into a vector that represents its meaning (an embedding).
-// Vectors from different models aren't comparable, so the same provider must embed
-// both the documents and the questions searched against them.
-export interface EmbeddingProvider {
-  readonly name: string;
-  embed(text: string, purpose: EmbeddingPurpose, signal?: AbortSignal): Promise<number[]>;
 }

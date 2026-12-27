@@ -1,6 +1,6 @@
 // eval/cases.ts — questions with known correct answers, taken from the texts in knowledge/.
 // Add a case whenever a wrong answer is found.
-import type { ChatTurn } from "../src/domain/llm/types.js";
+import type { ChatTurn } from "../src/domain/llm/chatTurn.js";
 import type { Verdict } from "../src/domain/llm/answerFormat.js";
 
 export interface EvalCase {

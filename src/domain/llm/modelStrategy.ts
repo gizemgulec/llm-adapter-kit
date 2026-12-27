@@ -1,5 +1,5 @@
 // src/domain/llm/modelStrategy.ts
-import type { LLMProvider, TaskType } from "./types.js";
+import type { LLMProvider, TaskType } from "./llmProvider.js";
 import { GeminiAdapter } from "./adapters/geminiAdapter.js";
 
 // The strategy selects which model to use based on the task type.

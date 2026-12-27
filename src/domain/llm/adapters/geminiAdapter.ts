@@ -6,7 +6,7 @@ import type {
   CompletionResult,
   Message,
   ToolCall,
-} from "../types.js";
+} from "../llmProvider.js";
 
 // An adapter that maps Gemini to our common LLMProvider interface.
 export class GeminiAdapter implements LLMProvider {

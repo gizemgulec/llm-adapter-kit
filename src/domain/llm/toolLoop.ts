@@ -1,5 +1,5 @@
 // src/domain/llm/toolLoop.ts
-import type { CompletionInput, LLMProvider, Message, ToolCall } from "./types.js";
+import type { CompletionInput, LLMProvider, Message, ToolCall } from "./llmProvider.js";
 
 export const MAX_TURNS = 4;
 

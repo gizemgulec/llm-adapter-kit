@@ -1,10 +1,11 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { PolicyAgent, policyTools } from "../src/domain/llm/policyAgent.js";
-import { DONT_KNOW_ANSWER } from "../src/domain/llm/ragPipeline.js";
-import type { Policy } from "../src/domain/llm/policyStore.js";
-import type { Retriever, RetrievedDocument } from "../src/domain/llm/retriever.js";
-import type { CompletionResult, ToolCall } from "../src/domain/llm/types.js";
+import { DONT_KNOW_ANSWER } from "../src/domain/llm/citations.js";
+import type { Policy } from "../src/domain/llm/policy.js";
+import type { Retriever } from "../src/domain/llm/retriever.js";
+import type { RetrievedDocument } from "../src/domain/llm/documents.js";
+import type { CompletionResult, ToolCall } from "../src/domain/llm/llmProvider.js";
 import { ProviderUnavailableError } from "../src/domain/llm/errors.js";
 import { scriptedProvider, silenceLogs } from "./helpers.js";
 

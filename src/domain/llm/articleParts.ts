@@ -1,8 +1,7 @@
-// src/domain/llm/articleParts.ts
 // Long articles are split for the search (chunking.ts), but shown to the model as one document each. With the
 // parts as separate documents, the model often cited the wrong one: it explained the rule about alcohol, which
 // is in the second part of article B.4, and cited the first, so the user didn't find the rule in the source.
-import type { RetrievedDocument } from "./retriever.js";
+import type { RetrievedDocument } from "./documents.js";
 
 const compareIds = (a: string, b: string) => a.localeCompare(b, "en", { numeric: true });
 const partNumber = (id: string) => Number(/\d+$/.exec(id)?.[0]);

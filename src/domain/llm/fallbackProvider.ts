@@ -1,4 +1,4 @@
-import type { LLMProvider, CompletionInput, CompletionResult } from "./types.js";
+import type { LLMProvider, CompletionInput, CompletionResult } from "./llmProvider.js";
 import { withRetry } from "./retry.js";
 import { withTimeout } from "./timeout.js";
 import { ProviderTimeoutError, ProviderUnavailableError, describeError } from "./errors.js";

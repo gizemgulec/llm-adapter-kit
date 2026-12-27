@@ -8,8 +8,8 @@
 import "dotenv/config";
 import { AsyncLocalStorage } from "node:async_hooks";
 import { createServices } from "../server/rag.js";
-import { citedSources } from "../src/domain/llm/ragPipeline.js";
-import type { RetrievedDocument } from "../src/domain/llm/retriever.js";
+import { citedSources } from "../src/domain/llm/citations.js";
+import type { RetrievedDocument } from "../src/domain/llm/documents.js";
 import { cases, type EvalCase } from "./cases.js";
 import { checkAnswer } from "./check.js";
 

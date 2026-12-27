@@ -14,10 +14,10 @@ import {
   type AppOptions,
   type AppServices,
 } from "../server/routes.js";
-import type { ChatTurn } from "../src/domain/llm/types.js";
-import type { Policy } from "../src/domain/llm/policyStore.js";
+import type { ChatTurn } from "../src/domain/llm/chatTurn.js";
+import type { Policy } from "../src/domain/llm/policy.js";
 import { ProviderUnavailableError } from "../src/domain/llm/errors.js";
-import type { RetrievedDocument } from "../src/domain/llm/retriever.js";
+import type { RetrievedDocument } from "../src/domain/llm/documents.js";
 import { silenceLogs } from "./helpers.js";
 
 silenceLogs();

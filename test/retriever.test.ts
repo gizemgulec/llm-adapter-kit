@@ -1,9 +1,9 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { Retriever } from "../src/domain/llm/retriever.js";
-import type { EmbeddedChunk } from "../src/domain/llm/knowledgeBase.js";
+import type { EmbeddedChunk } from "../src/domain/llm/documents.js";
 import { ProviderUnavailableError } from "../src/domain/llm/errors.js";
-import type { EmbeddingProvider } from "../src/domain/llm/types.js";
+import type { EmbeddingProvider } from "../src/domain/llm/embeddingProvider.js";
 import { httpError, silenceLogs } from "./helpers.js";
 
 silenceLogs();
