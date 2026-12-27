@@ -1,6 +1,6 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { withRetry } from "../src/domain/llm/retry.js";
+import { withRetry } from "../src/infrastructure/resilience/retry.js";
 import { httpError, silenceLogs } from "./helpers.js";
 
 silenceLogs();

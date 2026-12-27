@@ -1,9 +1,9 @@
 // scripts/ingest.ts — embeds the texts in knowledge/ and stores the vectors in knowledge/index.json.
 // Run `npm run ingest` after changing a text or the chunking, and commit the result.
 // Only new or changed chunks are embedded.
-import "dotenv/config";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
-import { GeminiEmbeddingAdapter } from "../src/domain/llm/adapters/geminiEmbeddingAdapter.js";
+import { requireApiKey } from "../src/config.js";
+import { GeminiEmbeddingAdapter } from "../src/infrastructure/gemini/geminiEmbeddingAdapter.js";
 import {
   INDEX_URL,
   embeddingText,
@@ -11,15 +11,13 @@ import {
   hashText,
   readChunks,
   type KnowledgeIndex,
-} from "../src/domain/llm/knowledgeBase.js";
-import { withRetry } from "../src/domain/llm/retry.js";
-import { withTimeout } from "../src/domain/llm/timeout.js";
+} from "../src/infrastructure/knowledgeBase.js";
+import { withRetry } from "../src/infrastructure/resilience/retry.js";
+import { withTimeout } from "../src/infrastructure/resilience/timeout.js";
 
 const CONCURRENCY = 5;
 
-const apiKey = process.env.GEMINI_API_KEY;
-if (!apiKey) throw new Error(".env dosyasında GEMINI_API_KEY bulunamadı.");
-const embedder = new GeminiEmbeddingAdapter(apiKey);
+const embedder = new GeminiEmbeddingAdapter(requireApiKey());
 
 const previous: KnowledgeIndex | null = existsSync(INDEX_URL)
   ? (JSON.parse(readFileSync(INDEX_URL, "utf8")) as KnowledgeIndex)

@@ -1,7 +1,7 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { insuranceOfFollowUp } from "../src/domain/llm/conversationTopic.js";
-import type { ChatTurn } from "../src/domain/llm/types.js";
+import { insuranceOfFollowUp } from "../src/domain/conversationTopic.js";
+import type { ChatTurn } from "../src/domain/chatTurn.js";
 
 const conversation = (...turns: string[]): ChatTurn[] =>
   turns.map((content, i) => ({ role: i % 2 === 0 ? "user" : "assistant", content }));

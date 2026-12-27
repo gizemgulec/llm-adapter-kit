@@ -1,7 +1,7 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { JsonPolicyStore, parsePolicies } from "../src/domain/llm/adapters/jsonPolicyStore.js";
-import { loadKnowledge } from "../src/domain/llm/knowledgeBase.js";
+import { JsonPolicyStore, parsePolicies } from "../src/infrastructure/jsonPolicyStore.js";
+import { loadKnowledge } from "../src/infrastructure/knowledgeBase.js";
 
 const valid = { id: "police-a", title: "A", lines: ["Sigorta: Kasko"] };
 

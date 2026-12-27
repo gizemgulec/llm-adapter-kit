@@ -1,6 +1,6 @@
 // test/helpers.ts — shared fakes for the unit tests (not a test file itself).
 import { mock } from "node:test";
-import type { LLMProvider, CompletionInput, CompletionResult } from "../src/domain/llm/types.js";
+import type { LLMProvider, CompletionInput, CompletionResult } from "../src/application/ports/llmProvider.js";
 
 // The code logs every step; keep test output readable.
 export function silenceLogs(): void {

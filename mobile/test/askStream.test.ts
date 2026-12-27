@@ -18,7 +18,7 @@ require.cache[expoFetch] = {
 process.env.EXPO_PUBLIC_BACKEND_URL = "http://sunucu:3000/";
 const { askStream } = require("../src/api/askStream") as typeof import("../src/api/askStream");
 
-const source: Source = { id: "kasko-a-6", title: "A.6", content: "Muafiyet", score: 0.8 };
+const source: Source = { id: "kasko-a-6", title: "A.6", content: "Muafiyet" };
 const line = (event: object) => JSON.stringify(event) + "\n";
 
 // A response whose body arrives in exactly these pieces.

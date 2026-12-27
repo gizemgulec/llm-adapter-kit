@@ -7,7 +7,7 @@ const CITATION = new RegExp(String.raw`${TAG}(?:\s*,${TAG})*`, "gi");
 const UNFINISHED_BRACKET = /\s*\[[^\]]*$/;
 
 // An answer has a line with a label and a headline, such as "OLUMSUZ: Genellikle ödemez". Keep the labels in
-// sync with src/domain/llm/answerFormat.ts in the root project.
+// sync with src/domain/answerFormat.ts in the root project.
 export type Verdict = "yes" | "no" | "caution" | "info";
 const VERDICTS: Record<string, Verdict> = { OLUMLU: "yes", OLUMSUZ: "no", DİKKAT: "caution", BİLGİ: "info" };
 // The headline is the last line, but the model sometimes puts it first or continues on the same line, so it is

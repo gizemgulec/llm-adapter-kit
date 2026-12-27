@@ -1,7 +1,7 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { AllProvidersFailedError, FallbackProvider } from "../src/domain/llm/fallbackProvider.js";
-import { ProviderUnavailableError } from "../src/domain/llm/errors.js";
+import { AllProvidersFailedError, FallbackProvider } from "../src/infrastructure/resilience/fallbackProvider.js";
+import { ProviderUnavailableError, StreamInterruptedError } from "../src/application/errors.js";
 import { collect, httpError, scriptedProvider, silenceLogs, streamingProvider } from "./helpers.js";
 
 silenceLogs();
@@ -69,10 +69,16 @@ describe("FallbackProvider", () => {
         (async () => {
           for await (const chunk of new FallbackProvider([flaky, backup]).stream(input)) received.push(chunk);
         })(),
-        (err) => err === midError
+        (err) => err instanceof StreamInterruptedError && err.cause === midError
       );
       assert.deepEqual(received, ["a"]);
       assert.equal(backup.calls(), 0, "switching providers mid-stream would duplicate text");
+    });
+
+    it("passes a permanent mid-stream error on unchanged, so the answer isn't started over", async () => {
+      const error = permanent();
+      const flaky = streamingProvider("flaky", ["a", "b"], { failAfter: { count: 1, error } });
+      await assert.rejects(collect(new FallbackProvider([flaky]).stream(input)), (err) => err === error);
     });
 
     it("closes the provider's stream when the caller stops early", async () => {

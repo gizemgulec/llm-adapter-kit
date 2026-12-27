@@ -1,6 +1,6 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { toGeminiContents } from "../src/domain/llm/adapters/geminiAdapter.js";
+import { toGeminiContents } from "../src/infrastructure/gemini/geminiAdapter.js";
 
 describe("toGeminiContents", () => {
   it("maps user and assistant messages to Gemini's user and model roles", () => {

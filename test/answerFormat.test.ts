@@ -1,6 +1,6 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { answerFormatFor, asksForFact, correctLabel, keepFirstLabel, verdictOf } from "../src/domain/llm/answerFormat.js";
+import { answerFormatFor, asksForFact, correctLabel, keepFirstLabel, verdictOf } from "../src/domain/answerFormat.js";
 
 describe("asksForFact", () => {
   for (const question of [

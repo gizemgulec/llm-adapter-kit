@@ -3,21 +3,16 @@ import assert from "node:assert/strict";
 import { once } from "node:events";
 import type { AddressInfo } from "node:net";
 import type { Server } from "node:http";
-import {
-  createApp,
-  DAILY_LIMIT_MESSAGE,
-  MAX_HISTORY_MESSAGE_LENGTH,
-  MAX_HISTORY_MESSAGES,
-  MAX_QUESTION_LENGTH,
-  RATE_LIMIT_MESSAGE,
-  UNAVAILABLE_MESSAGE,
-  type AppOptions,
-  type AppServices,
-} from "../server/routes.js";
-import type { ChatTurn } from "../src/domain/llm/types.js";
-import type { Policy } from "../src/domain/llm/policyStore.js";
-import { ProviderUnavailableError } from "../src/domain/llm/errors.js";
-import type { RetrievedDocument } from "../src/domain/llm/retriever.js";
+import { createApp, UNAVAILABLE_MESSAGE, type AppOptions, type AppServices } from "../src/http/app.js";
+import { MAX_HISTORY_MESSAGE_LENGTH, MAX_HISTORY_MESSAGES, MAX_QUESTION_LENGTH } from "../src/http/parseRequest.js";
+import { DAILY_LIMIT_MESSAGE, RATE_LIMIT_MESSAGE } from "../src/http/questionLimits.js";
+import { InsuranceAssistant } from "../src/application/insuranceAssistant.js";
+import type { PolicyAgent } from "../src/application/policyAgent.js";
+import type { RagPipeline } from "../src/application/ragPipeline.js";
+import type { ChatTurn } from "../src/domain/chatTurn.js";
+import type { Policy } from "../src/domain/policy.js";
+import { ProviderUnavailableError } from "../src/application/errors.js";
+import type { RetrievedDocument } from "../src/domain/documents.js";
 import { silenceLogs } from "./helpers.js";
 
 silenceLogs();
@@ -37,7 +32,7 @@ const unavailable = () => new ProviderUnavailableError("Gemini down");
 // The history each call received, newest last.
 const receivedHistories: ChatTurn[][] = [];
 
-const fakeRag: AppServices["rag"] = {
+const fakeRag: Pick<RagPipeline, "ask" | "askStream"> = {
   async ask(question, history = []) {
     receivedHistories.push(history);
     if (question === "unavailable") throw unavailable();
@@ -58,9 +53,12 @@ const fakeRag: AppServices["rag"] = {
 const policy: Policy = { id: "police-ornek", title: "Örnek poliçe", lines: ["Muafiyet: gizli değil ama listede yok"] };
 const policySource: RetrievedDocument = { id: policy.id, title: policy.title, content: "Muafiyet", score: 1 };
 
+// A source as clients see it, without the score.
+const shown = ({ id, title, content }: RetrievedDocument) => ({ id, title, content });
+
 // The questions, policies and histories the fake agent received.
 const agentCalls: { question: string; policy: Policy; history: ChatTurn[] }[] = [];
-const fakeAgent: AppServices["policyAgent"] = {
+const fakeAgent: Pick<PolicyAgent, "ask"> = {
   async ask(question, askedPolicy, history = [], onTool = () => {}) {
     agentCalls.push({ question, policy: askedPolicy, history });
     if (question === "unavailable") throw unavailable();
@@ -73,19 +71,21 @@ const fakeAgent: AppServices["policyAgent"] = {
 };
 
 const services: AppServices = {
-  rag: fakeRag,
-  policyAgent: fakeAgent,
+  assistant: new InsuranceAssistant(fakeRag, fakeAgent),
   policies: { list: async () => [policy], get: async (id) => (id === policy.id ? policy : undefined) },
 };
 
+// Without an address, the system can pick a port that another program uses on 127.0.0.1, and the test's
+// requests then reach that program: a test failed now and then with a 404.
+const HOST = "127.0.0.1";
 let server: Server;
 let baseUrl: string;
 
 before(async () => {
   // A high limit, so the rate limit doesn't affect the other tests.
-  server = createApp(services, { maxQuestionsPerMinute: 10_000 }).listen(0);
+  server = createApp(services, { maxQuestionsPerMinute: 10_000 }).listen(0, HOST);
   await once(server, "listening");
-  baseUrl = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+  baseUrl = `http://${HOST}:${(server.address() as AddressInfo).port}`;
 });
 after(() => server.close());
 
@@ -163,7 +163,7 @@ describe("server", () => {
 
     it("/ask returns the agent's answer and sources", async () => {
       const res = await post("/ask", { question: "Soru?", policyId: policy.id });
-      assert.deepEqual(await res.json(), { question: "Soru?", answer: "Evet [police-ornek]", sources: [policySource] });
+      assert.deepEqual(await res.json(), { question: "Soru?", answer: "Evet [police-ornek]", sources: [shown(policySource)] });
     });
 
     it("/ask/stream reports what the agent does, then the answer", async () => {
@@ -172,7 +172,7 @@ describe("server", () => {
         { type: "status", text: "Poliçene bakılıyor…" },
         { type: "status", text: "Genel şartlarda aranıyor…" },
         { type: "delta", text: "Evet [police-ornek]" },
-        { type: "sources", sources: [policySource] },
+        { type: "sources", sources: [shown(policySource)] },
         { type: "done" },
       ]);
     });
@@ -222,7 +222,7 @@ describe("server", () => {
     it("returns the trimmed question, answer, and sources", async () => {
       const res = await post("/ask", { question: "  Cam kırıldı?  " });
       assert.equal(res.status, 200);
-      assert.deepEqual(await res.json(), { question: "Cam kırıldı?", answer: "Evet", sources: [source] });
+      assert.deepEqual(await res.json(), { question: "Cam kırıldı?", answer: "Evet", sources: [shown(source)] });
     });
 
     it("returns 503 with a try-again message when a provider is unavailable", async () => {
@@ -245,7 +245,7 @@ describe("server", () => {
       assert.deepEqual(await events(res), [
         { type: "delta", text: "Evet " },
         { type: "delta", text: "[kasko-cam]" },
-        { type: "sources", sources: [source] },
+        { type: "sources", sources: [shown(source)] },
         { type: "done" },
       ]);
     });
@@ -284,10 +284,10 @@ describe("server", () => {
 
 // Runs a test against its own server, so each one starts with a fresh request count.
 async function withServer(options: AppOptions, test: (url: string) => Promise<void>) {
-  const ownServer = createApp(services, options).listen(0);
+  const ownServer = createApp(services, options).listen(0, HOST);
   await once(ownServer, "listening");
   try {
-    await test(`http://127.0.0.1:${(ownServer.address() as AddressInfo).port}`);
+    await test(`http://${HOST}:${(ownServer.address() as AddressInfo).port}`);
   } finally {
     ownServer.close();
   }
