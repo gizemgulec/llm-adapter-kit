@@ -33,7 +33,7 @@ Tests:
 - The routes live in `server/routes.ts` (`createApp(services)`), separate from `server/rag.ts` (`createServices`, which wires the real providers) and `server/index.ts` (which listens), so `test/server.test.ts` can run the real app against a fake pipeline and agent on a random port.
 
 Evals (`eval/`):
-- `cases.ts` holds questions with the documents that answer them and patterns the answer must (not) match. `check.ts` applies them; there is no LLM judge. Add a case whenever a wrong answer is found.
+- `cases.ts` holds questions with the parts of articles that answer them (`trafik-b-4-2`; the text of a cited article must contain one) and patterns the answer must (not) match. `check.ts` applies them; there is no LLM judge. Add a case whenever a wrong answer is found.
 - Run them after changing a model, the prompt, the relevance threshold, the routing rule or the documents. They run the wiring in `server/rag.ts`, the same as the server.
 - `error` means no answer arrived (e.g. quota), not a wrong answer. The exit code is 0 only when every case passes.
 - Free-tier limits: 20 `gemini-3.6-flash` requests per day (after that, its questions fall back to flash-lite), about 15 flash-lite requests per minute (so `run.ts` spaces the cases out), and 100 embeddings per minute.
@@ -81,7 +81,8 @@ Everything in `src/domain/llm/` depends only on the provider interfaces in `type
   - **Knowledge base** (`knowledge/`): the official general terms of kasko and compulsory traffic insurance as Markdown, one `##` heading per article. Each file starts with its source, date and omitted parts.
     - The texts are legal: change them only to match the official source. The traffic terms include the amendment in force from 1/1/2027.
     - They are general terms, so questions about prices, discounts, coverage limits or a specific policy have no answer there.
-    - `chunking.ts` splits articles into chunks of up to 1000 characters and repeats a list's introduction in every part, so an excluded item isn't read as covered. Ids look like `kasko-a-5-2`.
+    - `chunking.ts` splits articles into chunks of up to 1000 characters and repeats a list's introduction in every part, so an excluded item isn't read as covered. Ids look like `kasko-a-5-2`, with the article's id (`kasko-a-5`) in `articleId`.
+    - The parts are only for the search. `mergeParts` (`articleParts.ts`) joins the retrieved parts of an article into one document (`kasko-a-5`) before the model sees them, in both `RagPipeline` and `PolicyAgent`. As separate documents, the model often cited the wrong part. `(…)` marks a part in between that wasn't retrieved.
     - `npm run ingest` stores the vectors in `knowledge/index.json` (committed). Run it after changing a text or the chunking; `loadKnowledge` and a unit test fail when the index is out of date.
   - Embeddings go through the `EmbeddingProvider` interface in `types.ts`, implemented by `GeminiEmbeddingAdapter` (`gemini-embedding-001`). `RagPipeline` takes an `LLMProvider` and a `Retriever`, never an API key.
   - `embed(text, purpose)` takes `"question"` or `"document"` (Gemini's `taskType`), which ranked the right article higher in testing. At runtime only the question is embedded.
@@ -95,11 +96,11 @@ Everything in `src/domain/llm/` depends only on the provider interfaces in `type
     - `ask()` applies it. `askStream()` returns all retrieved docs, and the server applies it once the stream ends.
     - An answer that cites nothing ("Bu konuda bilgim yok") shows no sources. Showing none is better than showing a wrong one.
     - The mobile app hides the citation tags when it renders an answer (`displayAnswer` in `mobile/src/utils/answerText.ts`). The message keeps the original text, so history still carries the citations. It recognizes only ids that contain a hyphen, so give new docs hyphenated ASCII ids.
-    - Parts of the same article share a title, and the app shows them under one heading (`groupSources` in `mobile/src/utils/groupSources.ts`).
+    - The backend sends each article once. `groupSources` in `mobile/src/utils/groupSources.ts` still groups sources that share a title.
     - In testing, the model cited its document in every answer where a document was retrieved.
 - **Answer format** (`answerFormat.ts`): `RagPipeline` and `PolicyAgent` ask for a short explanation, then a last line with a labelled headline, `OLUMSUZ: Genellikle ödemez` (or `OLUMLU`, `DİKKAT`, `BİLGİ`). The app shows the headline on top. Keep it last: written first, it contradicted the explanation in testing.
   - `answerFormatFor(question)` offers only `BİLGİ` for questions about a fact ("kaç gün", "ne olur"), recognized by the code (`asksForFact`): flash-lite often chose the wrong label for them. A follow-up like "Peki kasko?" counts as the kind of question before it. `correctLabel` turns `OLUMLU` into `OLUMSUZ` when the headline is negative; for that, `onlyGrounded` streams later lines only once they are complete.
-  - The RAG prompt lists the ids that may be cited. Without the list, the model made up `kasko-a-4-5` from item 4.5, and the correct answer was hidden as uncited.
+  - The RAG prompt lists the ids that may be cited. Without the list, the model made up `kasko-a-4-5` from item 4.5 of `kasko-a-4`, and the correct answer was hidden as uncited.
   - The API returns this line as part of the answer. The app splits it off (`parseAnswer` in `mobile/src/utils/answerText.ts`) and shows the label as an icon; an answer without a label is shown as plain text. The labels are duplicated there: keep them in sync.
   - The evals fail an answer that has no label, and check the label itself in cases with `verdict`.
 - **Mobile app** (`mobile/`): `App.tsx` only puts the screen together. Add new code to the matching place in `mobile/src/`, with each component's styles in its own file:
