@@ -6,6 +6,7 @@
     "start": "tsx src/index.ts",
     "test": "tsx --test test/*.test.ts",
     "eval": "tsx eval/run.ts",
+    "eval:compare": "tsx eval/compare.ts",
     "demo": "tsx examples/run.ts",
     "ingest": "tsx scripts/ingest.ts",
     "typecheck": "tsc --noEmit"

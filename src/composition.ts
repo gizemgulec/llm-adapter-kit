@@ -2,6 +2,7 @@
 // eval set, so the evals measure exactly what users get.
 import { InsuranceAssistant } from "./application/insuranceAssistant.js";
 import { PolicyAgent } from "./application/policyAgent.js";
+import type { TaskType } from "./application/ports/llmProvider.js";
 import { RagPipeline } from "./application/ragPipeline.js";
 import { Retriever } from "./application/retriever.js";
 import { GeminiEmbeddingAdapter } from "./infrastructure/gemini/geminiEmbeddingAdapter.js";
@@ -16,8 +17,14 @@ import { TaskRouter } from "./infrastructure/taskRouter.js";
 // Also used by the examples.
 export const CHEAP_MODEL = { provider: "gemini", model: "gemini-3.5-flash-lite" } as const;
 
-// `onModelCall` receives the time and tokens of every request to a model. The evals collect them; the server logs them.
-export function createServices(apiKey: string, onModelCall: (call: ModelCall) => void = logModelCall) {
+export interface ServiceOptions {
+  // Receives the time and tokens of every request to a model. The evals collect them; the server logs them.
+  onModelCall?: (call: ModelCall) => void;
+  // Every question goes to this model, without a fallback. Only for comparing the models in the evals.
+  onlyModel?: TaskType;
+}
+
+export function createServices(apiKey: string, { onModelCall = logModelCall, onlyModel }: ServiceOptions = {}) {
   // Simple questions go to the fast, cheap model and difficult ones to the more capable model (see taskFor).
   // Each is the other's fallback. A second real provider goes in these lists.
   const providers = new ProviderFactory({ gemini: apiKey });
@@ -26,10 +33,12 @@ export function createServices(apiKey: string, onModelCall: (call: ModelCall) =>
     providers.create({ provider: "gemini", model: "gemini-3.6-flash" }),
     onModelCall
   );
-  const llm = new TaskRouter({
-    cheap: new FallbackProvider([cheap, reasoning]),
-    reasoning: new FallbackProvider([reasoning, cheap]),
-  });
+  const llm = onlyModel
+    ? new FallbackProvider([{ cheap, reasoning }[onlyModel]])
+    : new TaskRouter({
+        cheap: new FallbackProvider([cheap, reasoning]),
+        reasoning: new FallbackProvider([reasoning, cheap]),
+      });
 
   const embedder = new ResilientEmbeddingProvider(new GeminiEmbeddingAdapter(apiKey));
   const retriever = new Retriever(embedder, loadKnowledge(embedder.name));
