@@ -1,0 +1,23 @@
+import { describe, it } from "node:test";
+import assert from "node:assert/strict";
+import { GeminiAdapter } from "../src/infrastructure/gemini/geminiAdapter.js";
+import { ProviderFactory } from "../src/infrastructure/providerFactory.js";
+import { collect } from "./helpers.js";
+
+const factory = new ProviderFactory({ gemini: "test-key" });
+
+describe("ProviderFactory", () => {
+  it("creates a Gemini provider for the given model", () => {
+    const provider = factory.create({ provider: "gemini", model: "gemini-test" });
+    assert.ok(provider instanceof GeminiAdapter);
+    assert.equal(provider.name, "gemini-test");
+  });
+
+  it("creates a mock that answers without a network call, whole or as a stream", async () => {
+    const provider = factory.create({ provider: "mock" });
+    const input = { messages: [{ role: "user" as const, content: "Selam" }] };
+    const { text } = await provider.complete(input);
+    assert.match(text, /Selam/);
+    assert.equal((await collect(provider.stream(input))).join(""), text);
+  });
+});
