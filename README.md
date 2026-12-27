@@ -6,7 +6,13 @@ The idea: build an AI layer that doesn't lock you into a single provider and doe
 
 ## Demo
 
-<img src="docs/assurance.png" width="300" alt="Sigorta AI Asistan mobile demo" />
+<p>
+  <img src="docs/home.png" width="300" alt="Home screen: a choice between no policy and two sample policies, and example questions" />
+  &nbsp;&nbsp;
+  <img src="docs/chat.png" width="300" alt="Chat screen: kasko doesn't pay for a crash while drunk, with a short headline, an explanation and the cited article" />
+</p>
+
+The policies are made-up samples.
 
 ## What it does
 
