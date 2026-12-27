@@ -48,7 +48,8 @@ npx tsx server/index.ts
 # 2. Mobile app
 cd mobile
 cp .env.example .env.local   # then set your computer's local IP in it
-npx expo start
+npx expo run:ios            # first time: builds the app and installs it in the simulator (needs Xcode)
+npx expo start              # after that; or, without a build: npx expo start --go (Expo Go)
 
 # Tests (no API key or network needed)
 npm test
