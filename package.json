@@ -10,8 +10,6 @@
     "ingest": "tsx scripts/ingest.ts",
     "typecheck": "tsc --noEmit"
   },
-  "keywords": [],
-  "author": "",
   "license": "MIT",
   "description": "Turkish insurance Q&A: a provider-agnostic LLM layer with RAG, an Express backend and a React Native app",
   "devDependencies": {
