@@ -22,8 +22,8 @@ export function scriptedProvider(
   const inputs: CompletionInput[] = [];
   const signals: (AbortSignal | undefined)[] = [];
   // Snapshot the input (the caller may mutate its arrays later); keep the signal as-is,
-  // since structuredClone would turn it into a plain object.
-  const record = ({ signal, ...rest }: CompletionInput) => {
+  // since structuredClone would turn it into a plain object. It can't copy the onUsage function at all.
+  const record = ({ signal, onUsage: _, ...rest }: CompletionInput) => {
     inputs.push(structuredClone(rest));
     signals.push(signal);
   };

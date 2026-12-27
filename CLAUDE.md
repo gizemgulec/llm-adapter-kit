@@ -37,6 +37,7 @@ Tests:
 Evals (`eval/`):
 - `cases.ts` holds questions with the parts of articles that answer them (`trafik-b-4-2`; the text of a cited article must contain one) and patterns the answer must (not) match. `check.ts` applies them; there is no LLM judge. Add a case whenever a wrong answer is found.
 - Run them after changing a model, the prompt, the relevance threshold, the routing rule or the documents. They run the wiring in `src/composition.ts`, the same as the server.
+- Every case shows its time and tokens (including failed requests that reported any), and the end of the run shows medians per model. The two models get different questions, so these numbers alone don't show which one is better.
 - `error` means no answer arrived (e.g. quota), not a wrong answer. The exit code is 0 only when every case passes.
 - Free-tier limits: 20 `gemini-3.6-flash` requests per day (after that, its questions fall back to flash-lite), about 15 flash-lite requests per minute (so `run.ts` spaces the cases out), and 100 embeddings per minute.
 
@@ -88,6 +89,9 @@ The ports are `LLMProvider` (`complete(CompletionInput) → CompletionResult`, a
     - Timeouts are not retried: a hung request rarely recovers right away, and each retry adds the full limit. `FallbackProvider` still tries the next provider.
     - Both limits are constructor options (`{ timeoutMs }`), which tests use to set limits of a few milliseconds.
   - The server wires a `TaskRouter` over two `FallbackProvider` chains: `[cheap, reasoning]` and `[reasoning, cheap]`. A second real provider goes in these lists.
+  - **Measurements**: `MeasuredProvider` (`infrastructure/measuredProvider.ts`) wraps each model in `composition.ts` and reports time, time to the first chunk, tokens and status of every request. It sits inside `FallbackProvider`, so retries and the fallback model count as separate requests.
+    - Adapters report tokens through `CompletionInput.onUsage`; thinking tokens count as output. Embeddings aren't measured: the Gemini API returns no token count for them.
+    - The server logs one `[Ölçüm]` line per request, without any text of the question. The evals collect the measurements per case through the `onModelCall` parameter of `createServices` and print a summary per model (`eval/modelSummary.ts`).
 - **Streaming**: every provider implements `stream(input): AsyncIterable<string>` (text only, no tool calls).
   - `FallbackProvider.stream` retries and falls back only until the first chunk arrives; a mid-stream error goes to the caller, since switching providers would duplicate text. It becomes `StreamInterruptedError` when asking again may help. If the caller stops early, it closes the inner provider stream, so generation stops when the client disconnects.
   - An answer that is cut off mid-stream is started over once by `restartIfCutOff` (`groundedAnswer.ts`), but only while `onlyGrounded` still holds all of its text back. After that, the user sees the partial answer and an error.

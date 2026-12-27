@@ -7,6 +7,7 @@ import { Retriever } from "./application/retriever.js";
 import { GeminiEmbeddingAdapter } from "./infrastructure/gemini/geminiEmbeddingAdapter.js";
 import { JsonPolicyStore } from "./infrastructure/jsonPolicyStore.js";
 import { loadKnowledge } from "./infrastructure/knowledgeBase.js";
+import { MeasuredProvider, logModelCall, type ModelCall } from "./infrastructure/measuredProvider.js";
 import { ProviderFactory } from "./infrastructure/providerFactory.js";
 import { FallbackProvider } from "./infrastructure/resilience/fallbackProvider.js";
 import { ResilientEmbeddingProvider } from "./infrastructure/resilience/resilientEmbeddingProvider.js";
@@ -15,12 +16,16 @@ import { TaskRouter } from "./infrastructure/taskRouter.js";
 // Also used by the examples.
 export const CHEAP_MODEL = { provider: "gemini", model: "gemini-3.5-flash-lite" } as const;
 
-export function createServices(apiKey: string) {
+// `onModelCall` receives the time and tokens of every request to a model. The evals collect them; the server logs them.
+export function createServices(apiKey: string, onModelCall: (call: ModelCall) => void = logModelCall) {
   // Simple questions go to the fast, cheap model and difficult ones to the more capable model (see taskFor).
   // Each is the other's fallback. A second real provider goes in these lists.
   const providers = new ProviderFactory({ gemini: apiKey });
-  const cheap = providers.create(CHEAP_MODEL);
-  const reasoning = providers.create({ provider: "gemini", model: "gemini-3.6-flash" });
+  const cheap = new MeasuredProvider(providers.create(CHEAP_MODEL), onModelCall);
+  const reasoning = new MeasuredProvider(
+    providers.create({ provider: "gemini", model: "gemini-3.6-flash" }),
+    onModelCall
+  );
   const llm = new TaskRouter({
     cheap: new FallbackProvider([cheap, reasoning]),
     reasoning: new FallbackProvider([reasoning, cheap]),

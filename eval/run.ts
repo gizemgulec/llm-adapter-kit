@@ -10,8 +10,10 @@ import { createServices } from "../src/composition.js";
 import { requireApiKey } from "../src/config.js";
 import { citedSources } from "../src/domain/citations.js";
 import type { RetrievedDocument } from "../src/domain/documents.js";
+import type { ModelCall } from "../src/infrastructure/measuredProvider.js";
 import { cases, type EvalCase } from "./cases.js";
 import { checkAnswer } from "./check.js";
+import { formatSummary, summarizeByModel, totalTokens } from "./modelSummary.js";
 
 const CONCURRENCY = 4;
 // The free tier allows about 15 flash-lite requests per minute; a faster run would report errors.
@@ -23,6 +25,7 @@ type Result = {
   id: string;
   status: "pass" | "fail" | "error"; // error: no answer at all (e.g. Gemini unavailable), not a wrong one
   seconds: number;
+  calls: ModelCall[]; // the requests to the models, including failed ones
   usedFallback: boolean; // the chosen model failed or timed out, so the other one answered
   details: string[];
 };
@@ -35,12 +38,12 @@ const filter = args.find((arg) => arg !== "-v") ?? "";
 const selected = cases.filter((testCase) => testCase.id.includes(filter));
 if (selected.length === 0) throw new Error(`"${filter}" ile eşleşen soru yok.`);
 
-// Cases run in parallel, so collect the pipeline's logs per case and show them only for failures.
+// Cases run in parallel, so collect the pipeline's logs and measurements per case. Logs are shown only for failures.
 const print = console.log.bind(console);
-const caseLogs = new AsyncLocalStorage<string[]>();
-console.log = (...parts: unknown[]) => void caseLogs.getStore()?.push(parts.join(" "));
+const currentCase = new AsyncLocalStorage<{ logs: string[]; calls: ModelCall[] }>();
+console.log = (...parts: unknown[]) => void currentCase.getStore()?.logs.push(parts.join(" "));
 
-const { assistant, policies } = createServices(apiKey);
+const { assistant, policies } = createServices(apiKey, (call) => void currentCase.getStore()?.calls.push(call));
 
 // The same path as the mobile app (/ask/stream).
 async function answerCase({ question, history, policyId }: EvalCase) {
@@ -54,16 +57,18 @@ async function answerCase({ question, history, policyId }: EvalCase) {
 
 async function runCase(testCase: EvalCase): Promise<Result> {
   const logs: string[] = [];
+  const calls: ModelCall[] = [];
   const start = performance.now();
   const finish = (status: Result["status"], details: string[]): Result => ({
     id: testCase.id,
     status,
     seconds: (performance.now() - start) / 1000,
+    calls,
     usedFallback: logs.some((line) => line.includes("sıradakine geçiliyor")),
     details: status === "pass" && !verbose ? [] : [...details, ...logs.map((line) => `  ${line}`)],
   });
 
-  return caseLogs.run(logs, async () => {
+  return currentCase.run({ logs, calls }, async () => {
     try {
       const { answer, sources } = await answerCase(testCase);
 
@@ -97,7 +102,7 @@ await Promise.all(
       await waitForTurn(next.policyId ? POLICY_CASE_INTERVAL_MS : START_INTERVAL_MS);
       const result = await runCase(next);
       results.push(result);
-      print(`${ICONS[result.status]} ${result.id} (${result.seconds.toFixed(1)} sn)${result.usedFallback ? " [yedek model denendi]" : ""}`);
+      print(`${ICONS[result.status]} ${result.id} (${result.seconds.toFixed(1)} sn, ${totalTokens(result.calls)} token)${result.usedFallback ? " [yedek model denendi]" : ""}`);
       for (const line of result.details) print(`     ${line}`);
     }
   })
@@ -105,4 +110,5 @@ await Promise.all(
 
 const count = (status: Result["status"]) => results.filter((result) => result.status === status).length;
 print(`\n${count("pass")}/${results.length} doğru, ${count("fail")} yanlış, ${count("error")} cevap alınamadı`);
+for (const summary of summarizeByModel(results.flatMap((result) => result.calls))) print(formatSummary(summary));
 process.exitCode = count("pass") === results.length ? 0 : 1;

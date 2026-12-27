@@ -24,6 +24,12 @@ export type Message =
 // How demanding a request is. TaskRouter uses it to choose the model.
 export type TaskType = "cheap" | "reasoning";
 
+// How many tokens a request used, as counted by the provider.
+export interface TokenUsage {
+  inputTokens: number;
+  outputTokens: number; // including the model's hidden "thinking", which is billed as output
+}
+
 // Input for a completion request
 export interface CompletionInput {
   system?: string;
@@ -33,6 +39,9 @@ export interface CompletionInput {
   task?: TaskType;
   // Cancels the request (e.g. on timeout). Adapters should pass it to their HTTP call.
   signal?: AbortSignal;
+  // Called with the tokens used so far. Streams can report several times; the last one counts.
+  // A callback rather than part of the result, because a stream yields only text.
+  onUsage?: (usage: TokenUsage) => void;
 }
 
 // Output of a completion request

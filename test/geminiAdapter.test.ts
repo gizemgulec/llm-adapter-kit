@@ -1,6 +1,6 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { toGeminiContents } from "../src/infrastructure/gemini/geminiAdapter.js";
+import { toGeminiContents, toTokenUsage } from "../src/infrastructure/gemini/geminiAdapter.js";
 
 describe("toGeminiContents", () => {
   it("maps user and assistant messages to Gemini's user and model roles", () => {
@@ -59,5 +59,18 @@ describe("toGeminiContents", () => {
         { functionResponse: { name: "getContactInfo", response: { result: "Ahmet" } } },
       ],
     });
+  });
+});
+
+describe("toTokenUsage", () => {
+  it("counts the model's thinking as output", () => {
+    assert.deepEqual(toTokenUsage({ promptTokenCount: 900, candidatesTokenCount: 80, thoughtsTokenCount: 300 }), {
+      inputTokens: 900,
+      outputTokens: 380,
+    });
+  });
+
+  it("treats missing counts as 0", () => {
+    assert.deepEqual(toTokenUsage({ promptTokenCount: 900 }), { inputTokens: 900, outputTokens: 0 });
   });
 });

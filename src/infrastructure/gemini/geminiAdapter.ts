@@ -1,9 +1,16 @@
-import { GoogleGenAI, type Content, type GenerateContentParameters, type Part } from "@google/genai";
+import {
+  GoogleGenAI,
+  type Content,
+  type GenerateContentParameters,
+  type GenerateContentResponseUsageMetadata,
+  type Part,
+} from "@google/genai";
 import type {
   LLMProvider,
   CompletionInput,
   CompletionResult,
   Message,
+  TokenUsage,
   ToolCall,
 } from "../../application/ports/llmProvider.js";
 
@@ -21,6 +28,7 @@ export class GeminiAdapter implements LLMProvider {
 
   async complete(input: CompletionInput): Promise<CompletionResult> {
     const response = await this.client.models.generateContent(this.buildRequest(input));
+    reportUsage(input, response.usageMetadata);
 
     const parts = response.candidates?.[0]?.content?.parts ?? [];
     const text = textFromParts(parts);
@@ -47,6 +55,7 @@ export class GeminiAdapter implements LLMProvider {
   async *stream(input: CompletionInput): AsyncIterable<string> {
     const chunks = await this.client.models.generateContentStream(this.buildRequest(input));
     for await (const chunk of chunks) {
+      reportUsage(input, chunk.usageMetadata);
       const text = textFromParts(chunk.candidates?.[0]?.content?.parts ?? []);
       if (text) yield text;
     }
@@ -77,6 +86,18 @@ export class GeminiAdapter implements LLMProvider {
       config,
     };
   }
+}
+
+function reportUsage(input: CompletionInput, metadata: GenerateContentResponseUsageMetadata | undefined): void {
+  if (metadata) input.onUsage?.(toTokenUsage(metadata));
+}
+
+// Exported for tests.
+export function toTokenUsage(metadata: GenerateContentResponseUsageMetadata): TokenUsage {
+  return {
+    inputTokens: metadata.promptTokenCount ?? 0,
+    outputTokens: (metadata.candidatesTokenCount ?? 0) + (metadata.thoughtsTokenCount ?? 0),
+  };
 }
 
 // Joins the visible text of a response, skipping the model's internal "thought" parts.
