@@ -10,6 +10,7 @@ import { MessageList } from "./src/components/MessageList";
 import { QuestionInput } from "./src/components/QuestionInput";
 import { colors } from "./src/colors";
 import { fontFiles } from "./src/fonts";
+import { useAndroidBack } from "./src/hooks/useAndroidBack";
 import { useChat } from "./src/hooks/useChat";
 import { usePolicies } from "./src/hooks/usePolicies";
 
@@ -22,6 +23,11 @@ export default function App() {
   const { policies, failed, reload } = usePolicies();
   const chatting = messages.length > 0;
   const policy = policies.find(({ id }) => id === policyId);
+
+  // Like the back button in ChatHeader, which is also disabled while an answer arrives.
+  useAndroidBack(chatting, () => {
+    if (!loading) newChat();
+  });
 
   // If the fonts can't be loaded, the app still works with the system font.
   const ready = fontsLoaded || fontError !== null;
