@@ -1,7 +1,7 @@
 import type { LLMProvider } from "../src/application/ports/llmProvider.js";
 import { ComplaintPipeline } from "./complaintPipeline.js";
 
-export type RequestType = "complaint" | "question";
+type RequestType = "complaint" | "question";
 
 // Request routing: the model classifies the message, then the code sends it to the flow for that type.
 // The app itself routes by simple rules instead (taskFor), which cost no extra model call.

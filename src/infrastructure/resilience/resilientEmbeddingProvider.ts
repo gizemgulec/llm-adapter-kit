@@ -4,7 +4,7 @@ import { withRetry } from "./retry.js";
 import { withTimeout } from "./timeout.js";
 
 // Time limit for one embedding call. Embeddings are much faster than generating an answer.
-export const EMBEDDING_TIMEOUT_MS = 10_000;
+const EMBEDDING_TIMEOUT_MS = 10_000;
 
 // Retries transient errors, but never falls back to another embedding model:
 // its vectors wouldn't be comparable with the stored document vectors.

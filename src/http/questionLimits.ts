@@ -3,11 +3,11 @@ import { ipKeyGenerator, rateLimit } from "express-rate-limit";
 
 // Questions one IP address may ask per minute, counted over /ask and /ask/stream together.
 // Every question spends Gemini quota, which all users share.
-export const MAX_QUESTIONS_PER_MINUTE = 10;
+const MAX_QUESTIONS_PER_MINUTE = 10;
 export const RATE_LIMIT_MESSAGE = "Çok fazla soru sordunuz. Lütfen bir dakika bekleyip tekrar deneyin.";
 // Questions everyone together may ask per day. The limit per address doesn't stop someone with many addresses,
 // or one who asks slowly all day, from spending the whole Gemini quota.
-export const MAX_QUESTIONS_PER_DAY = 200;
+const MAX_QUESTIONS_PER_DAY = 200;
 export const DAILY_LIMIT_MESSAGE = "Bugünlük soru sınırına ulaşıldı. Lütfen yarın tekrar deneyin.";
 
 export type QuestionLimitOptions = {

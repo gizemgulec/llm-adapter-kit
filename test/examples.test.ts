@@ -8,7 +8,7 @@ import { scriptedProvider, silenceLogs } from "./helpers.js";
 
 silenceLogs();
 
-const answers = (...texts: string[]) => scriptedProvider("llm", texts.map((text) => ({ text, model: "m" })));
+const answers = (...texts: string[]) => scriptedProvider("llm", texts.map((text) => ({ text })));
 
 describe("ComplaintPipeline (chaining)", () => {
   it("gives the summary of the first step to the second", async () => {
@@ -36,8 +36,8 @@ describe("RequestRouter (routing)", () => {
 
 describe("MultiTurnAgent", () => {
   it("uses one tool after another before it answers", async () => {
-    const call = (name: string) => ({ text: "", model: "m", toolCalls: [{ name, args: { policyNumber: "12345" } }] });
-    const provider = scriptedProvider("llm", [call("getPolicyInfo"), call("getContactInfo"), { text: "Bitti.", model: "m" }]);
+    const call = (name: string) => ({ text: "", toolCalls: [{ name, args: { policyNumber: "12345" } }] });
+    const provider = scriptedProvider("llm", [call("getPolicyInfo"), call("getContactInfo"), { text: "Bitti." }]);
     assert.equal(await new MultiTurnAgent(provider).run("12345?"), "Bitti.");
     const results = provider.inputs.at(-1)?.messages.flatMap((message) => (message.role === "tool" ? [message.content] : []));
     assert.deepEqual(results, ["Kasko poliçesi, bitiş tarihi: 15 Mart 2027", "Örnek Müşteri 1 - 0500 000 00 01"]);

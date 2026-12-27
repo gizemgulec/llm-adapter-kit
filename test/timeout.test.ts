@@ -46,7 +46,7 @@ describe("withTimeout", () => {
 describe("FallbackProvider timeouts", () => {
   it("cancels a hung complete() and falls back to the next provider", async () => {
     const hung = hangingProvider("hung");
-    const backup = scriptedProvider("backup", [{ text: "yedek", model: "b" }]);
+    const backup = scriptedProvider("backup", [{ text: "yedek" }]);
     const result = await new FallbackProvider([hung, backup], { timeoutMs: 20 }).complete(input);
     assert.equal(result.text, "yedek");
     assert.ok(hung.aborted(), "the hung request was cancelled");
@@ -65,7 +65,7 @@ describe("FallbackProvider timeouts", () => {
     let aborted = false;
     const stalls: LLMProvider = {
       name: "stalls",
-      complete: async () => ({ text: "", model: "s" }),
+      complete: async () => ({ text: "" }),
       async *stream(input) {
         yield "ilk ";
         await new Promise((_, reject) =>
@@ -94,7 +94,7 @@ describe("FallbackProvider timeouts", () => {
   it("doesn't cut off a long answer whose chunks keep arriving", async () => {
     const slowButSteady: LLMProvider = {
       name: "steady",
-      complete: async () => ({ text: "", model: "s" }),
+      complete: async () => ({ text: "" }),
       async *stream() {
         for (const chunk of ["a", "b", "c", "d"]) {
           await delay(15); // each gap is under the limit; the whole answer (~60ms) is over it
@@ -110,7 +110,7 @@ describe("FallbackProvider timeouts", () => {
     let signal: AbortSignal | undefined;
     const provider: LLMProvider = {
       name: "p",
-      complete: async () => ({ text: "", model: "p" }),
+      complete: async () => ({ text: "" }),
       async *stream(input) {
         signal = input.signal;
         yield* ["a", "b", "c"];

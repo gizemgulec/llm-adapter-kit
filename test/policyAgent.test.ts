@@ -14,8 +14,8 @@ silenceLogs();
 const policy: Policy = { id: "police-ornek-kasko", title: "Örnek", lines: ["Sigorta: Kasko", "Muafiyet: her hasarda 5.000 TL"] };
 const article: RetrievedDocument = { id: "kasko-a-4-1", title: "A.4", content: "Deprem ek sözleşmeyle.", score: 0.7 };
 
-const calls = (...toolCalls: ToolCall[]): CompletionResult => ({ text: "", model: "m", toolCalls });
-const text = (answer: string): CompletionResult => ({ text: answer, model: "m" });
+const calls = (...toolCalls: ToolCall[]): CompletionResult => ({ text: "", toolCalls });
+const text = (answer: string): CompletionResult => ({ text: answer });
 const myPolicy: ToolCall = { id: "1", name: "getMyPolicy", args: {} };
 const search = (query: unknown): ToolCall => ({ id: "2", name: "searchTerms", args: { query } });
 
