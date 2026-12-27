@@ -105,6 +105,8 @@ Everything in `src/domain/llm/` depends only on the provider interfaces in `type
   - The evals fail an answer that has no label, and check the label itself in cases with `verdict`.
 - **Mobile app** (`mobile/`): `App.tsx` only puts the screen together. Add new code to the matching place in `mobile/src/`, with each component's styles in its own file:
   - `components/`: the screen's parts. `Home` is shown before the first question, `ChatHeader` and `MessageList` after it. `MessageList` also controls the automatic scrolling. Icons (`icons.tsx`) and the car are drawn with `react-native-svg`.
+  - `assets/`: the app icon and splash screen, set in `app.json`. `icon.svg` is the drawing; the PNG files were rendered from it, so change them together. Android's foreground, background and monochrome images are scaled to two thirds, because Android crops the edges.
+  - `App.tsx` keeps the splash screen until the fonts are loaded. Expo Go shows neither the real icon on the home screen nor the real splash screen: check them in a build.
   - `fonts.ts`: the Figtree weights. Set `fontFamily` from it, not `fontWeight`: each weight is a separate font.
   - `hooks/useChat.ts`: the conversation, the selected policy, the question being typed, and its validation. A policy can be chosen only before the first question, so answers about one policy don't reach questions about another.
   - `hooks/usePolicies.ts`: the policies from `GET /policies`. `PolicyPicker` shows them, says that a selected policy is only a sample, and offers a retry when loading fails; without a policy the app works as before.
