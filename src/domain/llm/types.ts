@@ -34,8 +34,6 @@ export interface CompletionInput {
   system?: string;
   messages: Message[];
   tools?: ToolDefinition[];
-  maxTokens?: number;
-  temperature?: number;
   // A hint for TaskRouter; adapters ignore it.
   task?: TaskType;
   // Cancels the request (e.g. on timeout). Adapters should pass it to their HTTP call.

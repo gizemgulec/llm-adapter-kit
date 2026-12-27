@@ -26,8 +26,6 @@ You can also pick a sample policy and ask about *that*: "What's my deductible?",
 
 - **Adapter pattern** — every LLM provider (Gemini, a mock for testing) is wrapped behind one shared `LLMProvider` interface. The rest of the app never knows *which* provider it's talking to. Swap providers → write one adapter, change nothing else.
 - **Strategy** — the backend picks the Gemini model by how demanding the question is. Most questions go to a fast, cheap model; comparisons, several questions at once and long descriptions go to a stronger one. Simple rules decide, so choosing costs no extra LLM call.
-- **Factory** — `ProviderFactory` builds a provider by name (`"gemini"`, `"mock"`). A small building block the backend doesn't use yet.
-- **Orchestration** — chaining (multi-step pipelines), routing (classify a request, send it down the right path), and a multi-turn **agent loop** that uses the provider's native function calling to decide which tools to call. Tools are declared once in a provider-neutral format; the Gemini adapter translates them.
 - **RAG** — the knowledge base is the official general terms of Turkish kasko (comprehensive) and compulsory traffic insurance, split by article. Embedding-based semantic search (Gemini embeddings + cosine similarity) finds the relevant articles *before* answering, by meaning rather than keywords. Answers cite their articles, and an answer that cites nothing is replaced with "I don't know" before the user sees it.
 - **Policy agent** — questions about a selected policy go to an agent with two tools: read the policy, and search the general terms. The model decides which it needs, and the app shows what it's doing ("Checking your policy…", in Turkish). Reading the policy takes no arguments: the backend fixes which policy it is, so the model can't ask for another one. The "no source, no answer" rule applies here too. Policies sit behind a `PolicyStore` interface; for now that's a JSON file with made-up samples.
 - **Resilience** — retries transient errors (rate limits, 5xx, network) with exponential backoff, and fails fast on permanent ones like an invalid key. If a provider keeps failing, it falls back to the next one. If every provider is down, the app gets an honest "try again later", never a made-up answer. Every call has a time limit (30s for the model, 10s for embeddings), and a request that hangs is cancelled instead of keeping the user waiting.
@@ -95,12 +93,11 @@ npm run eval              # asks the real pipeline questions with known answers 
 
 ## Current limitations
 
-- Only one real provider (Gemini) so far. The fallback switches between two Gemini models, so it doesn't help if Gemini itself is down. The Mock is used for testing only.
+- Only one real provider (Gemini) so far. The fallback switches between two Gemini models, so it doesn't help if Gemini itself is down.
 - The knowledge base covers only the general terms of two insurance types. It knows nothing about prices, discounts, coverage limits or your real policy, and it is a snapshot from December 2026 that has to be updated by hand.
 - Vectors are stored in a JSON file and searched in memory, not in a vector database.
 - An answer that cites an article can still contain a sentence the article doesn't support. This is a learning project, not insurance or legal advice.
 - The policies you can pick are made-up samples: there is no login and no real policy data.
-- The chaining, routing and multi-turn agent examples are separate classes that the API doesn't use.
 - The model choice follows simple rules, so a tricky but short question still goes to the cheap model.
 - Single backend instance.
 - No user accounts. The rate limits slow abuse down but don't stop it: anyone who knows the backend's address can still ask questions. They are kept in memory, so they start over when the server restarts.

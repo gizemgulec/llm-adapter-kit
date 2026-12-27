@@ -57,8 +57,6 @@ export class GeminiAdapter implements LLMProvider {
   private buildRequest(input: CompletionInput): GenerateContentParameters {
     const config = {
       ...(input.system ? { systemInstruction: input.system } : {}),
-      ...(input.maxTokens !== undefined ? { maxOutputTokens: input.maxTokens } : {}),
-      ...(input.temperature !== undefined ? { temperature: input.temperature } : {}),
       ...(input.signal ? { abortSignal: input.signal } : {}),
       ...(input.tools?.length
         ? {

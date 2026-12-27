@@ -13,8 +13,7 @@ import { GeminiEmbeddingAdapter } from "../src/domain/llm/adapters/geminiEmbeddi
 
 export function createServices(apiKey: string) {
   // Each task type has its own model, and the other model is its fallback.
-  // Only real providers here. MockAdapter is for tests: as a fallback it would send its
-  // placeholder text to users as if it were a real answer. Add a second real provider to these lists.
+  // Add a second real provider to these lists.
   const strategy = new ModelStrategy(apiKey);
   const cheap = strategy.select("cheap");
   const reasoning = strategy.select("reasoning");

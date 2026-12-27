@@ -2,7 +2,6 @@
   "name": "llm-adapter-kit",
   "version": "1.0.0",
   "type": "module",
-  "main": "index.js",
   "scripts": {
     "start": "tsx server/index.ts",
     "test": "tsx --test test/*.test.ts",
