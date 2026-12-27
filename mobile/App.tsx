@@ -2,7 +2,7 @@ import { useFonts } from "expo-font";
 import * as SplashScreen from "expo-splash-screen";
 import { StatusBar } from "expo-status-bar";
 import { useEffect } from "react";
-import { KeyboardAvoidingView, Platform, StyleSheet, View } from "react-native";
+import { KeyboardAvoidingView, StyleSheet, View } from "react-native";
 import { SafeAreaProvider, SafeAreaView, initialWindowMetrics } from "react-native-safe-area-context";
 import { ChatHeader } from "./src/components/ChatHeader";
 import { Home } from "./src/components/Home";
@@ -10,6 +10,7 @@ import { MessageList } from "./src/components/MessageList";
 import { QuestionInput } from "./src/components/QuestionInput";
 import { colors } from "./src/colors";
 import { fontFiles } from "./src/fonts";
+import { useAndroidBack } from "./src/hooks/useAndroidBack";
 import { useChat } from "./src/hooks/useChat";
 import { usePolicies } from "./src/hooks/usePolicies";
 
@@ -22,6 +23,11 @@ export default function App() {
   const { policies, failed, reload } = usePolicies();
   const chatting = messages.length > 0;
   const policy = policies.find(({ id }) => id === policyId);
+
+  // Like the back button in ChatHeader, which is also disabled while an answer arrives.
+  useAndroidBack(chatting, () => {
+    if (!loading) newChat();
+  });
 
   // If the fonts can't be loaded, the app still works with the system font.
   const ready = fontsLoaded || fontError !== null;
@@ -37,7 +43,13 @@ export default function App() {
       {/* The areas around the content match its edges: the dark header above, the white input below. */}
       <SafeAreaView style={styles.top} edges={["top"]}>
         <SafeAreaView style={styles.bottom} edges={["bottom"]}>
-          <KeyboardAvoidingView style={styles.content} behavior={Platform.OS === "ios" ? "padding" : undefined}>
+          {/* Android needs the padding too: the app draws behind the keyboard there, which covered the input.
+              The offset is the space above this view, which it doesn't know about. */}
+          <KeyboardAvoidingView
+            style={styles.content}
+            behavior="padding"
+            keyboardVerticalOffset={initialWindowMetrics?.insets.top ?? 0}
+          >
             {chatting ? (
               <>
                 <ChatHeader subtitle={policy?.title ?? "Poliçesiz, genel şartlar"} disabled={loading} onNewChat={newChat} />

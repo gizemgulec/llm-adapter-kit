@@ -77,7 +77,7 @@ npx expo start --go          # opens in Expo Go
 
 On a phone, install Expo Go, join the same Wi-Fi as your computer and scan the QR code. On a Mac with Xcode, press `i` to open the iOS simulator.
 
-To build the app with its own icon and splash screen (Mac with Xcode): `npx expo run:ios` the first time, `npx expo start` after that. The app has only been tested in the iOS simulator so far.
+To build the app with its own icon and splash screen: `npx expo run:ios` (Mac with Xcode) or `npx expo run:android` (Android Studio with an emulator) the first time, `npx expo start` after that. The app has been tested in the iOS simulator and an Android 17 emulator, not yet on a physical phone.
 
 ### Other commands
 
