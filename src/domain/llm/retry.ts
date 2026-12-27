@@ -35,7 +35,7 @@ export async function withRetry<T>(
 // Our own time limit (ProviderTimeoutError) isn't retried either: a request that hung rarely
 // succeeds when repeated right away, and each retry would add the full time limit to the wait.
 // FallbackProvider still moves on to the next provider.
-function isRetryable(err: unknown): boolean {
+export function isRetryable(err: unknown): boolean {
   if (err instanceof ProviderTimeoutError) return false;
   const status = (err as { status?: unknown } | null)?.status;
   if (typeof status !== "number") return true;

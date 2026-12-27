@@ -75,6 +75,7 @@ Everything in `src/domain/llm/` depends only on the provider interfaces in `type
   - The server wires a `TaskRouter` over two `FallbackProvider` chains: `[cheap, reasoning]` and `[reasoning, cheap]`. Don't add `MockAdapter` to them: as a fallback, its placeholder text (which echoes the whole RAG prompt) would reach users as if it were a real answer. A second real provider goes in these lists.
 - **Streaming**: every provider implements `stream(input): AsyncIterable<string>` (text only, no tool calls).
   - `FallbackProvider.stream` retries and falls back only until the first chunk arrives; a mid-stream error goes to the caller, since switching providers would duplicate text. If the caller stops early, it closes the inner provider stream, so generation stops when the client disconnects.
+  - An answer that is cut off mid-stream is started over once by `restartIfCutOff` (`ragPipeline.ts`), but only while `onlyGrounded` still holds all of its text back. After that, the user sees the partial answer and an error.
   - `RagPipeline.askStream` runs retrieval first, then returns `{ sources, answer }` with `answer` as the stream.
   - `POST /ask/stream` responds with NDJSON, one event per line: `delta` events, then `sources` (the cited ones, which are only known once the answer is complete), then `done`, or `error` if it fails after starting. Validation errors are a normal 400 JSON response.
   - The mobile app reads the stream with `fetch` from `expo/fetch`, because React Native's built-in `fetch` can't stream response bodies.
