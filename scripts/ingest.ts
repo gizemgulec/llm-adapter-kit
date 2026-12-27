@@ -1,8 +1,8 @@
 // scripts/ingest.ts — embeds the texts in knowledge/ and stores the vectors in knowledge/index.json.
 // Run `npm run ingest` after changing a text or the chunking, and commit the result.
 // Only new or changed chunks are embedded.
-import "dotenv/config";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { requireApiKey } from "../server/config.js";
 import { GeminiEmbeddingAdapter } from "../src/domain/llm/adapters/geminiEmbeddingAdapter.js";
 import {
   INDEX_URL,
@@ -17,9 +17,7 @@ import { withTimeout } from "../src/domain/llm/timeout.js";
 
 const CONCURRENCY = 5;
 
-const apiKey = process.env.GEMINI_API_KEY;
-if (!apiKey) throw new Error(".env dosyasında GEMINI_API_KEY bulunamadı.");
-const embedder = new GeminiEmbeddingAdapter(apiKey);
+const embedder = new GeminiEmbeddingAdapter(requireApiKey());
 
 const previous: KnowledgeIndex | null = existsSync(INDEX_URL)
   ? (JSON.parse(readFileSync(INDEX_URL, "utf8")) as KnowledgeIndex)

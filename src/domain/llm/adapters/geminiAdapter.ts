@@ -1,4 +1,3 @@
-// src/domain/llm/adapters/geminiAdapter.ts
 import { GoogleGenAI, type Content, type GenerateContentParameters, type Part } from "@google/genai";
 import type {
   LLMProvider,
@@ -14,7 +13,7 @@ export class GeminiAdapter implements LLMProvider {
   private readonly client: GoogleGenAI;
   private readonly model: string;
 
-  constructor(apiKey: string, model = "gemini-3.6-flash") {
+  constructor(apiKey: string, model: string) {
     this.client = new GoogleGenAI({ apiKey });
     this.model = model;
     this.name = model; // the model name, so logs show which Gemini model answered

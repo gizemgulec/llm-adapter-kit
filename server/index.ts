@@ -1,24 +1,17 @@
-// server/index.ts
-// Starts the server. Routes live in routes.ts; the real providers are wired in rag.ts.
-import "dotenv/config";
-import { createApp } from "./routes.js";
-import { createServices } from "./rag.js";
+// Starts the server.
+import { createServices } from "./composition.js";
+import { requireApiKey } from "./config.js";
+import { createApp } from "./app.js";
 
-const apiKey = process.env.GEMINI_API_KEY;
-if (!apiKey) {
-  console.error("❌ GEMINI_API_KEY bulunamadı. .env.example dosyasını .env olarak kopyalayıp anahtarını yaz (barındırma hizmetinde ortam değişkeni olarak ekle).");
-  process.exit(1);
-}
-const services = createServices(apiKey);
+const services = createServices(requireApiKey());
 
-// Comma-separated, e.g. ALLOWED_ORIGINS=http://localhost:8081,https://example.com
+// Comma-separated, e.g. ALLOWED_ORIGINS=https://a.example,https://b.example
 const allowedOrigins = (process.env.ALLOWED_ORIGINS ?? "")
   .split(",")
   .map((origin) => origin.trim())
   .filter(Boolean);
 
-// --- Start the server ---
-// CLIENT_IP_HEADER: only behind a hosting provider's proxy, e.g. x-real-ip on Railway (see AppOptions).
+// CLIENT_IP_HEADER: only behind a hosting provider's proxy, e.g. x-real-ip on Railway (see QuestionLimitOptions).
 const PORT = Number(process.env.PORT) || 3000;
 createApp(services, { allowedOrigins, clientIpHeader: process.env.CLIENT_IP_HEADER }).listen(PORT, () => {
   console.log(`✅ Backend proxy çalışıyor: http://localhost:${PORT}`);

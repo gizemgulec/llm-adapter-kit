@@ -5,9 +5,9 @@
 //
 // Uses real Gemini quota. The free tier allows only 20 gemini-3.6-flash requests per day, and a full
 // run needs at least 3; running it repeatedly also hits the per-minute limits and shows up as "error".
-import "dotenv/config";
 import { AsyncLocalStorage } from "node:async_hooks";
-import { createServices } from "../server/rag.js";
+import { createServices } from "../server/composition.js";
+import { requireApiKey } from "../server/config.js";
 import { citedSources } from "../src/domain/llm/citations.js";
 import type { RetrievedDocument } from "../src/domain/llm/documents.js";
 import { cases, type EvalCase } from "./cases.js";
@@ -27,8 +27,7 @@ type Result = {
   details: string[];
 };
 
-const apiKey = process.env.GEMINI_API_KEY;
-if (!apiKey) throw new Error(".env dosyasında GEMINI_API_KEY bulunamadı.");
+const apiKey = requireApiKey();
 
 const args = process.argv.slice(2);
 const verbose = args.includes("-v");
@@ -41,16 +40,13 @@ const print = console.log.bind(console);
 const caseLogs = new AsyncLocalStorage<string[]>();
 console.log = (...parts: unknown[]) => void caseLogs.getStore()?.push(parts.join(" "));
 
-const { rag, policyAgent, policies } = createServices(apiKey);
+const { assistant, policies } = createServices(apiKey);
 
 // The same path as the mobile app (/ask/stream).
 async function answerCase({ question, history, policyId }: EvalCase) {
-  if (policyId) {
-    const policy = await policies.get(policyId);
-    if (!policy) throw new Error(`Poliçe yok: ${policyId}`);
-    return policyAgent.ask(question, policy, history); // returns only the cited sources
-  }
-  const { answer: stream, sources } = await rag.askStream(question, history);
+  const policy = policyId ? await policies.get(policyId) : undefined;
+  if (policyId && !policy) throw new Error(`Poliçe yok: ${policyId}`);
+  const { answer: stream, sources } = await assistant.askStream({ question, history, policy });
   let answer = "";
   for await (const chunk of stream) answer += chunk;
   return { answer, sources };
