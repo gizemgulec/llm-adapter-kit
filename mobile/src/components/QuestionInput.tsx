@@ -26,6 +26,12 @@ export function QuestionInput({ value, onChange, onSubmit, placeholder, note, lo
           value={value}
           onChangeText={onChange}
           multiline
+          // Enter sends the question instead of adding a line. Like the button, it does nothing while loading.
+          submitBehavior="submit"
+          returnKeyType="send"
+          onSubmitEditing={() => {
+            if (!loading) onSubmit();
+          }}
           maxLength={MAX_QUESTION_LENGTH}
         />
         <TouchableOpacity
