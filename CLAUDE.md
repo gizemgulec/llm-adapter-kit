@@ -32,6 +32,7 @@ Tests:
 - Node 20 doesn't discover `.ts` test files on its own, so the files are passed explicitly (`test/*.test.ts`, expanded by the shell). A new test file must match that pattern.
 - `createApp(services)` (`src/http/app.ts`) is separate from `createServices` (`src/composition.ts`) and `src/index.ts` (which listens), so `test/server.test.ts` can run the real app with a fake pipeline and agent on a random port. Listen on `127.0.0.1`: on all addresses, a request can reach another program that uses the same port there.
 - `test/architecture.test.ts` checks the imports between the layers.
+- `.github/workflows/ci.yml` runs the type checks and unit tests of both projects on every pull request and push to `main`, the backend on Node 20 and 24. It has no API key, so the evals don't run there.
 
 Evals (`eval/`):
 - `cases.ts` holds questions with the parts of articles that answer them (`trafik-b-4-2`; the text of a cited article must contain one) and patterns the answer must (not) match. `check.ts` applies them; there is no LLM judge. Add a case whenever a wrong answer is found.
