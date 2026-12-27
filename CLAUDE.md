@@ -16,6 +16,7 @@ Root (backend). There's no build step; everything runs through `tsx`. There's no
 npm start                 # backend proxy on :3000, or $PORT (POST /ask, POST /ask/stream, GET /policies, GET /health)
 npm run typecheck         # tsc --noEmit (mobile/ is excluded; strict, noUncheckedIndexedAccess, exactOptionalPropertyTypes)
 npm test                  # all unit tests (node:test via tsx)
+npm run demo              # runs the pattern examples in examples/ with the real model (needs GEMINI_API_KEY)
 npm run ingest            # re-embeds changed texts in knowledge/ into knowledge/index.json (needs GEMINI_API_KEY)
 npm run eval              # asks the real pipeline the questions in eval/cases.ts (needs GEMINI_API_KEY, uses quota, ~5 min)
 npm run eval -- takip -v  # only cases whose id contains "takip"; -v shows answers and logs
@@ -23,7 +24,7 @@ npx tsx --test test/retry.test.ts                                     # one test
 npx tsx --test --test-name-pattern="closes the provider" test/*.test.ts # tests whose name matches
 ```
 
-The server, `npm run ingest` and `npm run eval` need `GEMINI_API_KEY` in the root `.env` (copy `.env.example`; read by `requireApiKey` in `src/config.ts`; the file is gitignored).
+The server, `npm run ingest`, `npm run demo` and `npm run eval` need `GEMINI_API_KEY` in the root `.env` (copy `.env.example`; read by `requireApiKey` in `src/config.ts`; the file is gitignored).
 
 Tests:
 - Tests live in `test/*.test.ts` and use `node:test` with `node:assert/strict`. There are no extra dependencies.
@@ -71,6 +72,7 @@ The ports are `LLMProvider` (`complete(CompletionInput) → CompletionResult`, a
 
 - **Adapters** (`infrastructure/gemini/`): `GeminiAdapter` maps the common message format to Gemini (`assistant` → `model`, `system` → `systemInstruction`). Tests use the fakes in `test/helpers.ts`.
 - **Composition around providers**:
+  - `ProviderFactory` (`infrastructure/providerFactory.ts`) creates a provider from its configuration (`{ provider: "gemini", model }` or `{ provider: "mock" }`). `composition.ts` and the examples use it. `MockAdapter` repeats the last message; never put it in a fallback chain, or users get its text as a real answer.
   - `composition.ts` names the Gemini model for each task type: `"cheap"` (`gemini-3.5-flash-lite`) and `"reasoning"` (`gemini-3.6-flash`).
   - `TaskRouter` is itself an `LLMProvider`. It sends each request to the provider for `CompletionInput.task` (`"reasoning"` if unset). `RagPipeline` sets the task with `taskFor(question)` (`taskFor.ts`): comparisons, several questions at once and questions over 120 characters → `"reasoning"`, otherwise `"cheap"`.
     - The number of documents found used to decide, but with the real texts almost every question finds several.
@@ -156,6 +158,8 @@ The ports are `LLMProvider` (`complete(CompletionInput) → CompletionResult`, a
   - The policy is a citable source like an article (`[police-ornek-kasko]`). As in `RagPipeline`, only documents looked up for this question can be cited, and an answer citing none becomes `DONT_KNOW_ANSWER`.
   - It uses the `"cheap"` task: a question takes 2 or more requests, and the stronger model's free tier allows 5 per minute.
   - `runToolLoop` (`toolLoop.ts`) is the loop: it sends the calls' results back as `tool` messages and stops after 4 turns. If the fallback model takes over mid-loop, it accepts the first model's calls (tested with both Gemini models).
+
+- **Pattern examples** (`examples/`, not used by the server; the owner wants to keep them): `RequestRouter` (the model classifies a message as complaint or question), `ComplaintPipeline` (chaining: summary → urgency) and `MultiTurnAgent` (several tools in a row, on `runToolLoop`). `examples/run.ts` runs them. `examples/tools.ts` returns contact details for any policy number, all made up, so never expose it through the server.
 
 ## Conventions
 
