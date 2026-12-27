@@ -6,6 +6,7 @@
     "@expo-google-fonts/figtree": "^0.4.1",
     "expo": "~57.0.34",
     "expo-font": "~57.0.4",
+    "expo-splash-screen": "~57.0.12",
     "expo-status-bar": "~57.0.1",
     "react": "19.2.3",
     "react-native": "0.86.3",

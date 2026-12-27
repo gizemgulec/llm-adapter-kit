@@ -1,7 +1,9 @@
 import { useFonts } from "expo-font";
+import * as SplashScreen from "expo-splash-screen";
 import { StatusBar } from "expo-status-bar";
+import { useEffect } from "react";
 import { KeyboardAvoidingView, Platform, StyleSheet, View } from "react-native";
-import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
+import { SafeAreaProvider, SafeAreaView, initialWindowMetrics } from "react-native-safe-area-context";
 import { ChatHeader } from "./src/components/ChatHeader";
 import { Home } from "./src/components/Home";
 import { MessageList } from "./src/components/MessageList";
@@ -11,6 +13,9 @@ import { fontFiles } from "./src/fonts";
 import { useChat } from "./src/hooks/useChat";
 import { usePolicies } from "./src/hooks/usePolicies";
 
+// Keeps the splash screen until the fonts are loaded, so no empty screen appears after it.
+void SplashScreen.preventAutoHideAsync();
+
 export default function App() {
   const [fontsLoaded, fontError] = useFonts(fontFiles);
   const { messages, policyId, setPolicyId, question, setQuestion, loading, inputError, ask, newChat } = useChat();
@@ -19,10 +24,15 @@ export default function App() {
   const policy = policies.find(({ id }) => id === policyId);
 
   // If the fonts can't be loaded, the app still works with the system font.
-  if (!fontsLoaded && !fontError) return <View style={styles.top} />;
+  const ready = fontsLoaded || fontError !== null;
+  useEffect(() => {
+    if (ready) SplashScreen.hide();
+  }, [ready]);
+  if (!ready) return <View style={styles.top} />;
 
   return (
-    <SafeAreaProvider>
+    // Without the initial metrics it renders nothing at first: a white screen flashed after the splash screen.
+    <SafeAreaProvider initialMetrics={initialWindowMetrics} style={styles.top}>
       <StatusBar style="light" />
       {/* The areas around the content match its edges: the dark header above, the white input below. */}
       <SafeAreaView style={styles.top} edges={["top"]}>
