@@ -1,6 +1,6 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { answerFormatFor, asksForFact, correctLabel, verdictOf } from "../src/domain/llm/answerFormat.js";
+import { answerFormatFor, asksForFact, correctLabel, keepFirstLabel, verdictOf } from "../src/domain/llm/answerFormat.js";
 
 describe("asksForFact", () => {
   for (const question of [
@@ -54,6 +54,33 @@ describe("correctLabel", () => {
 
   for (const answer of ["Hurda araçlar kapsanmaz.\nOLUMLU: Değer kaybı ödenir", "DİKKAT: Ek sözleşmesiz karşılanmaz", "Ödemez."]) {
     it(`keeps ${JSON.stringify(answer)}`, () => assert.equal(correctLabel(answer), answer));
+  }
+});
+
+describe("keepFirstLabel", () => {
+  const keep = (text: string, labelled?: boolean) => keepFirstLabel(text, labelled).text;
+
+  it("removes a second label with its headline", () => {
+    const answer = "Dahil değil [a-1].\n\nDİKKAT: Ek sözleşme gerekir";
+    assert.equal(keep(`${answer}\n\nOLUMLU: Teminata alınabilir`), answer);
+    assert.equal(keep(`${answer} OLUMLU: Teminata alınabilir`), answer);
+  });
+
+  it("corrects the first label even when a second follows", () => {
+    assert.equal(keep("x\nOLUMLU: Karşılanmaz\nDİKKAT: y"), "x\nOLUMSUZ: Karşılanmaz");
+  });
+
+  it("keeps the text of a second label that is too long for a headline", () => {
+    const long = "Uzun bir açıklama. ".repeat(6).trim();
+    assert.equal(keep(`OLUMSUZ: Ödemez\nOLUMSUZ: ${long}`), `OLUMSUZ: Ödemez\n${long}`);
+  });
+
+  it("removes a label when an earlier piece had one", () => {
+    assert.deepEqual(keepFirstLabel("\nBİLGİ: x", true), { text: "", labelled: true });
+  });
+
+  for (const answer of ["Hayır [a-1].\nOLUMSUZ: Ödemez", "Bu konuda bilgim yok.", "BİLGİ: On gün\nÇünkü öyle [a-1]."]) {
+    it(`keeps ${JSON.stringify(answer)}`, () => assert.equal(keep(answer), answer));
   }
 });
 

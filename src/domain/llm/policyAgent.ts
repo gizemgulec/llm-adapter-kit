@@ -4,7 +4,7 @@ import type { RetrievedDocument, Retriever } from "./retriever.js";
 import type { Policy } from "./policyStore.js";
 import { DONT_KNOW_ANSWER, citedSources, formatDocuments } from "./ragPipeline.js";
 import { mergeParts } from "./articleParts.js";
-import { answerFormatFor, correctLabel } from "./answerFormat.js";
+import { answerFormatFor, keepFirstLabel } from "./answerFormat.js";
 import { runToolLoop, ToolLoopLimitError } from "./toolLoop.js";
 
 // Fewer than RagPipeline's MAX_DOCUMENTS: the model writes a focused query and can search again.
@@ -102,7 +102,7 @@ export class PolicyAgent {
       console.log("[Kaynaksız cevap gösterilmedi]:", answer);
       return { answer: DONT_KNOW_ANSWER, sources: [] };
     }
-    return { answer: correctLabel(answer), sources };
+    return { answer: keepFirstLabel(answer).text, sources };
   }
 
   private systemPrompt(policy: Policy, question: string, history: ChatTurn[]): string {
