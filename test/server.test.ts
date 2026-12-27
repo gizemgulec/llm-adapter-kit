@@ -5,6 +5,7 @@ import type { AddressInfo } from "node:net";
 import type { Server } from "node:http";
 import {
   createApp,
+  DAILY_LIMIT_MESSAGE,
   MAX_HISTORY_MESSAGE_LENGTH,
   MAX_HISTORY_MESSAGES,
   MAX_QUESTION_LENGTH,
@@ -329,6 +330,49 @@ describe("rate limit", () => {
     await withServer({ maxQuestionsPerMinute: 1 }, async (url) => {
       await askAt(`${url}/ask`, { "X-Forwarded-For": "1.1.1.1" });
       assert.equal((await askAt(`${url}/ask`, { "X-Forwarded-For": "2.2.2.2" })).status, 429);
+    });
+  });
+});
+
+describe("rate limit behind a proxy", () => {
+  const options = { maxQuestionsPerMinute: 1, clientIpHeader: "x-real-ip" };
+  const from = async (url: string, headers: Record<string, string>) => (await askAt(`${url}/ask`, headers)).status;
+
+  it("counts each address in the proxy's header separately", async () => {
+    await withServer(options, async (url) => {
+      assert.equal(await from(url, { "X-Real-IP": "1.1.1.1" }), 200);
+      assert.equal(await from(url, { "X-Real-IP": "2.2.2.2" }), 200);
+      assert.equal(await from(url, { "X-Real-IP": "1.1.1.1" }), 429);
+    });
+  });
+
+  it("limits requests without the header by their connection", async () => {
+    await withServer(options, async (url) => {
+      assert.equal(await from(url, {}), 200);
+      assert.equal(await from(url, {}), 429);
+    });
+  });
+
+  it("ignores the header unless it is configured", async () => {
+    await withServer({ maxQuestionsPerMinute: 1 }, async (url) => {
+      assert.equal(await from(url, { "X-Real-IP": "1.1.1.1" }), 200);
+      assert.equal(await from(url, { "X-Real-IP": "2.2.2.2" }), 429);
+    });
+  });
+});
+
+describe("daily limit", () => {
+  it("counts everyone's questions together, but not those rejected by the limit per minute", async () => {
+    const options = { maxQuestionsPerMinute: 1, maxQuestionsPerDay: 2, clientIpHeader: "x-real-ip" };
+    await withServer(options, async (url) => {
+      const from = (ip: string) => askAt(`${url}/ask`, { "X-Real-IP": ip });
+      assert.equal((await from("1.1.1.1")).status, 200);
+      assert.deepEqual(await (await from("1.1.1.1")).json(), { error: RATE_LIMIT_MESSAGE });
+      assert.equal((await from("2.2.2.2")).status, 200);
+      const res = await from("3.3.3.3");
+      assert.equal(res.status, 429);
+      assert.deepEqual(await res.json(), { error: DAILY_LIMIT_MESSAGE });
+      assert.equal((await fetch(`${url}/policies`)).status, 200);
     });
   });
 });
