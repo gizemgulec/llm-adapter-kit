@@ -1,54 +1,65 @@
-import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import { colors } from "../colors";
+import { fonts } from "../fonts";
 import type { PolicySummary } from "../types";
+import { CheckIcon, DocumentIcon, ShieldIcon } from "./icons";
 
 type Props = {
   policies: PolicySummary[];
   // undefined: no policy, questions are about the general terms.
   selectedId: string | undefined;
   onSelect: (id: string | undefined) => void;
-  disabled: boolean;
   failed: boolean;
   onRetry: () => void;
 };
 
-export function PolicyPicker({ policies, selectedId, onSelect, disabled, failed, onRetry }: Props) {
+export function PolicyPicker({ policies, selectedId, onSelect, failed, onRetry }: Props) {
   if (failed) {
     return (
-      <TouchableOpacity style={styles.retry} onPress={onRetry} accessibilityRole="button">
+      <TouchableOpacity onPress={onRetry} accessibilityRole="button">
         <Text style={styles.note}>
-          Örnek poliçeler yüklenemedi. <Text style={styles.retryText}>Tekrar dene</Text>
+          Örnek poliçeler yüklenemedi. <Text style={styles.retry}>Tekrar dene</Text>
         </Text>
       </TouchableOpacity>
     );
   }
   if (policies.length === 0) return null;
 
-  const options: { id: string | undefined; title: string }[] = [{ id: undefined, title: "Poliçesiz" }, ...policies];
   return (
-    <View style={styles.picker}>
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        contentContainerStyle={styles.options}
-        keyboardShouldPersistTaps="handled"
-      >
-        {options.map(({ id, title }) => {
+    <View>
+      <View style={styles.cards}>
+        <TouchableOpacity
+          style={[styles.card, styles.noPolicy, selectedId === undefined && styles.cardSelected]}
+          onPress={() => onSelect(undefined)}
+          accessibilityRole="button"
+          accessibilityState={{ selected: selectedId === undefined }}
+        >
+          <ShieldIcon size={24} />
+          <View style={styles.noPolicyText}>
+            <Text style={styles.cardTitle}>Poliçesiz</Text>
+            <Text style={styles.description}>Genel şartlara göre cevap</Text>
+          </View>
+          {selectedId === undefined && <SelectedMark />}
+        </TouchableOpacity>
+        {policies.map(({ id, title }) => {
           const selected = id === selectedId;
           return (
             <TouchableOpacity
-              key={id ?? "none"}
-              style={[styles.option, selected && styles.optionSelected, disabled && styles.optionDisabled]}
+              key={id}
+              style={[styles.card, selected && styles.cardSelected]}
               onPress={() => onSelect(id)}
-              disabled={disabled}
               accessibilityRole="button"
-              accessibilityState={{ selected, disabled }}
+              accessibilityState={{ selected }}
             >
-              <Text style={[styles.optionText, selected && styles.optionTextSelected]}>{title}</Text>
+              <View style={styles.cardTop}>
+                <DocumentIcon size={24} />
+                {selected && <SelectedMark />}
+              </View>
+              <Text style={[styles.cardTitle, styles.policyTitle]}>{title}</Text>
             </TouchableOpacity>
           );
         })}
-      </ScrollView>
+      </View>
       {selectedId !== undefined && (
         <Text style={[styles.note, styles.sampleNote]}>Bu bir örnek poliçedir, bilgileri gerçek değildir.</Text>
       )}
@@ -56,23 +67,41 @@ export function PolicyPicker({ policies, selectedId, onSelect, disabled, failed,
   );
 }
 
+function SelectedMark() {
+  return (
+    <View style={styles.check}>
+      <CheckIcon />
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
-  picker: { paddingBottom: 8 },
-  options: { paddingHorizontal: 20, gap: 8 },
-  option: {
-    borderWidth: 1,
-    borderColor: "#ddd",
-    borderRadius: 16,
+  cards: { flexDirection: "row", flexWrap: "wrap", gap: 12 },
+  card: {
+    flexGrow: 1,
+    flexBasis: "45%",
     backgroundColor: colors.surface,
-    paddingHorizontal: 14,
-    paddingVertical: 7,
+    borderRadius: 18,
+    borderWidth: 2,
+    borderColor: colors.line,
+    padding: 14,
   },
-  optionSelected: { backgroundColor: colors.dark, borderColor: colors.dark },
-  optionDisabled: { opacity: 0.5 },
-  optionText: { fontSize: 14, color: colors.dark },
-  optionTextSelected: { color: colors.surface, fontWeight: "600" },
-  note: { fontSize: 13, color: "#666" },
-  sampleNote: { paddingHorizontal: 20, marginTop: 8 },
-  retry: { paddingHorizontal: 20, paddingBottom: 8 },
-  retryText: { color: colors.accent, fontWeight: "600" },
+  cardSelected: { borderColor: colors.navy },
+  noPolicy: { flexBasis: "100%", flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 10 },
+  noPolicyText: { flex: 1 },
+  description: { fontFamily: fonts.medium, fontSize: 13, lineHeight: 18, color: colors.muted },
+  cardTop: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", height: 24 },
+  check: {
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    backgroundColor: colors.navy,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  cardTitle: { fontFamily: fonts.semiBold, fontSize: 16, lineHeight: 21, color: colors.text },
+  policyTitle: { marginTop: 10 },
+  note: { fontFamily: fonts.medium, fontSize: 13, lineHeight: 18, color: colors.muted },
+  sampleNote: { marginTop: 10 },
+  retry: { fontFamily: fonts.semiBold, color: colors.accent },
 });

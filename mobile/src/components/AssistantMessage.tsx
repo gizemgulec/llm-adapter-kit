@@ -1,7 +1,9 @@
 import { ActivityIndicator, StyleSheet, Text, View } from "react-native";
 import { colors } from "../colors";
+import { fonts } from "../fonts";
 import type { ChatMessage } from "../types";
-import { displayAnswer } from "../utils/answerText";
+import { parseAnswer } from "../utils/answerText";
+import { AnswerHeadline } from "./AnswerHeadline";
 import { SourceList } from "./SourceList";
 
 type Props = {
@@ -11,17 +13,20 @@ type Props = {
 
 export function AssistantMessage({ message, onToggleSource }: Props) {
   const { status, sources = [] } = message;
-  const answer = displayAnswer(message.content, status === "streaming");
+  const { verdict, headline, body } = parseAnswer(message.content, status === "streaming");
 
   return (
-    <View style={[styles.box, status === "error" && styles.boxError]}>
-      {status === "streaming" && answer === "" ? (
+    <View style={styles.box}>
+      {status === "streaming" && !headline && !body ? (
         <View style={styles.waiting}>
-          <ActivityIndicator />
+          <ActivityIndicator color={colors.link} />
           {message.progress !== undefined && <Text style={styles.progress}>{message.progress}</Text>}
         </View>
       ) : (
-        <Text style={[styles.text, status === "error" && styles.textError]}>{answer}</Text>
+        <>
+          {verdict && <AnswerHeadline verdict={verdict} headline={headline} />}
+          {body !== "" && <Text style={[styles.text, status === "error" && styles.textError]}>{body}</Text>}
+        </>
       )}
       {status === "done" && sources.length > 0 && <SourceList sources={sources} onToggle={onToggleSource} />}
     </View>
@@ -32,15 +37,13 @@ const styles = StyleSheet.create({
   box: {
     alignSelf: "stretch",
     backgroundColor: colors.surface,
-    borderRadius: 12,
-    padding: 14,
-    marginTop: 12,
-    borderLeftWidth: 4,
-    borderLeftColor: colors.accent,
+    borderRadius: 20,
+    borderTopLeftRadius: 6,
+    padding: 18,
+    marginTop: 14,
   },
-  boxError: { borderLeftColor: colors.muted },
   waiting: { flexDirection: "row", alignItems: "center", gap: 10 },
-  progress: { fontSize: 14, color: "#666" },
-  text: { fontSize: 16, lineHeight: 24, color: "#333" },
+  progress: { fontFamily: fonts.medium, fontSize: 15, color: colors.muted },
+  text: { fontFamily: fonts.medium, fontSize: 16, lineHeight: 25, color: colors.text },
   textError: { color: colors.accent },
 });
