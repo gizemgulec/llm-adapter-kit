@@ -41,7 +41,8 @@ Evals (`eval/`):
 Mobile (run from `mobile/`):
 
 ```bash
-npx expo start
+npx expo run:ios             # builds the development app and installs it in the simulator (creates ios/, gitignored)
+npx expo start               # serves the code to the development app; with --go, to Expo Go
 npm test                     # unit tests in mobile/test/ (node:test via the root project's tsx, so install the root first)
 npx expo install <package>   # use this, not npm install, for SDK-compatible versions
 npx tsc --noEmit
@@ -106,7 +107,7 @@ Everything in `src/domain/llm/` depends only on the provider interfaces in `type
 - **Mobile app** (`mobile/`): `App.tsx` only puts the screen together. Add new code to the matching place in `mobile/src/`, with each component's styles in its own file:
   - `components/`: the screen's parts. `Home` is shown before the first question, `ChatHeader` and `MessageList` after it. `MessageList` also controls the automatic scrolling. Icons (`icons.tsx`) and the car are drawn with `react-native-svg`.
   - `assets/`: the app icon and splash screen, set in `app.json`. `icon.svg` is the drawing; the PNG files were rendered from it, so change them together. Android's foreground, background and monochrome images are scaled to two thirds, because Android crops the edges.
-  - `App.tsx` keeps the splash screen until the fonts are loaded. Expo Go shows neither the real icon on the home screen nor the real splash screen: check them in a build.
+  - `App.tsx` keeps the splash screen until the fonts are loaded. The development app (`expo-dev-client`) shows the real icon and splash screen; Expo Go doesn't. Code changes appear in it right away, but after changing the icon, the splash screen, `app.json` or a package with native code, build it again: `npx expo prebuild --clean -p ios`, then `npx expo run:ios`.
   - `fonts.ts`: the Figtree weights. Set `fontFamily` from it, not `fontWeight`: each weight is a separate font.
   - `hooks/useChat.ts`: the conversation, the selected policy, the question being typed, and its validation. A policy can be chosen only before the first question, so answers about one policy don't reach questions about another.
   - `hooks/usePolicies.ts`: the policies from `GET /policies`. `PolicyPicker` shows them, says that a selected policy is only a sample, and offers a retry when loading fails; without a policy the app works as before.
