@@ -119,7 +119,8 @@ The ports are `LLMProvider` (`complete(CompletionInput) → CompletionResult`, a
   - The RAG prompt lists the ids that may be cited. Without the list, the model made up `kasko-a-4-5` from item 4.5 of `kasko-a-4`, and the correct answer was hidden as uncited.
   - The API returns this line as part of the answer. The app splits it off (`parseAnswer` in `mobile/src/utils/answerText.ts`) and shows the label as an icon; an answer without a label is shown as plain text. The labels are duplicated there: keep them in sync.
   - The evals fail an answer that has no label, and check the label itself in cases with `verdict`.
-- **Mobile app** (`mobile/`): `App.tsx` only puts the screen together. Add new code to the matching place in `mobile/src/`, with each component's styles in its own file:
+- **Mobile app** (`mobile/`): `App.tsx` holds only the app's setup: fonts, splash screen, status bar and safe area. Add new code to the matching place in `mobile/src/`, with each component's styles in its own file:
+  - `screens/firstScreen.tsx`: the only screen. It connects the hooks to the components.
   - `components/`: the screen's parts. `Home` is shown before the first question, `ChatHeader` and `MessageList` after it. `MessageList` also controls the automatic scrolling. Icons (`icons.tsx`) and the car are drawn with `react-native-svg`.
   - `assets/`: the app icon and splash screen, set in `app.json`. `icon.svg` is the drawing; the PNG files were rendered from it, so change them together. Android's foreground, background and monochrome images are scaled to two thirds, because Android crops the edges.
   - `App.tsx` keeps the splash screen until the fonts are loaded. The development app (`expo-dev-client`) shows the real icon and splash screen; Expo Go doesn't. Code changes appear in it right away, but after changing the icon, the splash screen, `app.json` or a package with native code, build it again: `npx expo prebuild --clean -p ios`, then `npx expo run:ios`.
@@ -166,10 +167,10 @@ The ports are `LLMProvider` (`complete(CompletionInput) → CompletionResult`, a
 ## Conventions
 
 - ESM with `module: nodenext`: relative imports must use the `.js` extension, even for `.ts` files. `verbatimModuleSyntax` is on, so type-only imports must use `import type`.
-- File names start with a lowercase letter (`ragPipeline.ts`), even when the file holds a class. Only React components (`.tsx`) start with an uppercase letter.
+- File names start with a lowercase letter (`ragPipeline.ts`), even when the file holds a class. Only the files in `mobile/src/components/` that hold a component, and `App.tsx`, start with an uppercase letter; screens do not (`screens/firstScreen.tsx`).
 - Code comments are in English. All user-facing strings, LLM prompts, error messages, and log lines are in **Turkish**. Keep new ones in Turkish.
 - `src/http/parseRequest.ts` validates `question` (must be a string, non-empty after trimming, at most `MAX_QUESTION_LENGTH` = 1000 characters). `mobile/src/limits.ts` duplicates `MAX_QUESTION_LENGTH` and `MAX_HISTORY_MESSAGES`; keep them in sync.
 - This is a learning and portfolio project. Keep changes incremental and targeted, not large rewrites.
 - Don't add claims to the README or docs that the code doesn't support (e.g. fine-tuning/LoRA, on-device AI, native bridges, none of which exist).
 - Gemini model names change often. If a model name errors, look up the current name instead of guessing.
-- `mobile/AGENTS.md` holds Expo guidance: Expo APIs change every SDK release, so check the versioned docs for the installed `expo` major (currently 57) rather than relying on memory, and never hand-edit `ios/`/`android/`. The app has one screen, `App.tsx`, and no router.
+- `mobile/AGENTS.md` holds Expo guidance: Expo APIs change every SDK release, so check the versioned docs for the installed `expo` major (currently 57) rather than relying on memory, and never hand-edit `ios/`/`android/`. The app has one screen, `FirstScreen`, and no router.
