@@ -125,6 +125,8 @@ The ports are `LLMProvider` (`complete(CompletionInput) → CompletionResult`, a
   - `App.tsx` keeps the splash screen until the fonts are loaded. The development app (`expo-dev-client`) shows the real icon and splash screen; Expo Go doesn't. Code changes appear in it right away, but after changing the icon, the splash screen, `app.json` or a package with native code, build it again: `npx expo prebuild --clean -p ios`, then `npx expo run:ios`.
   - `fonts.ts`: the Figtree weights. Set `fontFamily` from it, not `fontWeight`: each weight is a separate font.
   - `hooks/useChat.ts`: the conversation, the selected policy, the question being typed, and its validation. A policy can be chosen only before the first question, so answers about one policy don't reach questions about another.
+  - `hooks/useAndroidBack.ts`: in a chat, Android's back button returns to the home screen instead of closing the app.
+  - Android draws the app behind the system bars and the keyboard (edge-to-edge), so `KeyboardAvoidingView` needs `behavior="padding"` there as well as on iOS. Check layout changes on both.
   - `hooks/usePolicies.ts`: the policies from `GET /policies`. `PolicyPicker` shows them, says that a selected policy is only a sample, and offers a retry when loading fails; without a policy the app works as before.
   - `api/fetchFromBackend.ts`: every request goes through it. It tries once more after a 502, which free hosting can return while it wakes the server up.
   - `api/askStream.ts`: the request to the backend, reading the stream, and the timeout.
