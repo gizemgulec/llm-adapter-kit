@@ -24,7 +24,7 @@ npx tsx --test test/retry.test.ts                                     # one test
 npx tsx --test --test-name-pattern="closes the provider" test/*.test.ts # tests whose name matches
 ```
 
-Both entry points need `GEMINI_API_KEY` in the root `.env` (loaded through `dotenv/config`; the file is gitignored).
+Both entry points need `GEMINI_API_KEY` in the root `.env` (copy `.env.example`; loaded through `dotenv/config`; the file is gitignored).
 
 Tests:
 - Tests live in `test/*.test.ts` and use `node:test` with `node:assert/strict`. There are no extra dependencies.
