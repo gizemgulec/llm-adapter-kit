@@ -1,6 +1,5 @@
-import { fetch } from "expo/fetch";
 import type { PolicySummary } from "../types";
-import { BACKEND_URL } from "./backend";
+import { fetchFromBackend } from "./fetchFromBackend";
 
 const TIMEOUT_MS = 10_000;
 
@@ -9,7 +8,7 @@ export async function fetchPolicies(): Promise<PolicySummary[]> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
   try {
-    const res = await fetch(`${BACKEND_URL}/policies`, { signal: controller.signal });
+    const res = await fetchFromBackend("/policies", { signal: controller.signal });
     if (!res.ok) throw new Error(`Sunucu hatası: ${res.status}`);
     const { policies } = (await res.json()) as { policies: PolicySummary[] };
     return policies;

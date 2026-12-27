@@ -62,7 +62,11 @@ export default function App() {
               onChange={setQuestion}
               onSubmit={() => ask(question)}
               placeholder={chatting ? "Takip sorusu sor" : "Örn: Deprem hasarı kaskoya dahil mi?"}
-              note={chatting ? "Bilgi amaçlıdır, poliçendeki şartlar geçerlidir." : undefined}
+              note={
+                chatting
+                  ? "Bilgi amaçlıdır, poliçendeki şartlar geçerlidir. Kişisel bilgi yazma."
+                  : "Kişisel bilgi yazma: sorular Google Gemini'ye gönderilir."
+              }
               loading={loading}
               error={inputError}
             />
