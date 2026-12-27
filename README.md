@@ -43,26 +43,55 @@ TypeScript · Node/Express · Google Gemini · React Native (Expo)
 
 ## Running it
 
+You need [Node.js](https://nodejs.org) 20 or newer and your own Gemini API key, which you can create in [Google AI Studio](https://aistudio.google.com/apikey). The free tier is enough to try the project, but its daily and per-minute limits are low.
+
+### 1. Backend
+
 ```bash
-# 1. Backend (needs a GEMINI_API_KEY in .env)
-npm start
-
-# 2. Mobile app
-cd mobile
-cp .env.example .env.local   # then set your computer's local IP in it
-npx expo run:ios            # first time: builds the app and installs it in the simulator (needs Xcode)
-npx expo start              # after that; or, without a build: npx expo start --go (Expo Go)
-
-# Tests (no API key or network needed)
-npm test
-cd mobile && npm test   # needs the root npm install too
-
-# After changing a text in knowledge/: update the stored embeddings
-npm run ingest
-
-# Evals: ask the real pipeline questions with known answers (needs the API key, uses quota)
-npm run eval
+git clone https://github.com/gizemgulec/llm-adapter-kit.git
+cd llm-adapter-kit
+npm install
+cp .env.example .env   # then write your key after GEMINI_API_KEY=
+npm start              # http://localhost:3000
 ```
+
+You can try it without the app. In a second terminal (macOS/Linux):
+
+```bash
+curl -N http://localhost:3000/ask/stream \
+  -H "Content-Type: application/json" \
+  -d '{"question": "Deprem hasarı kaskoya dahil mi?"}'
+```
+
+### 2. Mobile app
+
+Keep the backend running, and in a second terminal:
+
+```bash
+cd mobile
+npm install
+cp .env.example .env.local   # then set your computer's local IP in it
+npx expo start --go          # opens in Expo Go
+```
+
+On a phone, install Expo Go, join the same Wi-Fi as your computer and scan the QR code. On a Mac with Xcode, press `i` to open the iOS simulator.
+
+To build the app with its own icon and splash screen (Mac with Xcode): `npx expo run:ios` the first time, `npx expo start` after that. The app has only been tested in the iOS simulator so far.
+
+### Other commands
+
+```bash
+npm test                  # backend tests, no API key or network needed
+cd mobile && npm test     # app tests; needs the root npm install too
+npm run ingest            # after changing a text in knowledge/: updates the stored embeddings
+npm run eval              # asks the real pipeline questions with known answers (uses quota)
+```
+
+### Before you use it
+
+- Your key stays in `.env`, which git ignores. Never put it in `mobile/`: everything there ends up inside the app.
+- Questions are sent to Google Gemini. On the free tier Google may use them to improve its products, so don't enter personal data. See the [Gemini API terms](https://ai.google.dev/gemini-api/terms).
+- This is a learning project, not insurance or legal advice.
 
 ## Current limitations
 
@@ -79,3 +108,7 @@ npm run eval
 ## What I learned
 
 Building this taught me way more than reading about design patterns ever did — especially how the same abstractions (adapter, strategy) keep the messy provider-specific details out of the way as the system grows.
+
+## License
+
+[MIT](LICENSE). It covers the code, not the official insurance terms in `knowledge/`, whose sources are named at the top of each file.
