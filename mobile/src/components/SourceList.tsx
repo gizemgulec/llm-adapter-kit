@@ -3,7 +3,7 @@ import { StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import { colors } from "../colors";
 import { fonts } from "../fonts";
 import type { Source } from "../types";
-import { groupSources, shortTitle, type SourceGroup } from "../utils/groupSources";
+import { shortTitle } from "../utils/shortTitle";
 import { ChevronIcon, DocumentIcon } from "./icons";
 
 type Props = {
@@ -15,15 +15,15 @@ type Props = {
 export function SourceList({ sources, onToggle }: Props) {
   return (
     <View style={styles.list}>
-      {groupSources(sources).map((group) => (
-        <SourceItem key={group.title} group={group} onToggle={onToggle} />
+      {sources.map((source) => (
+        <SourceItem key={source.id} source={source} onToggle={onToggle} />
       ))}
     </View>
   );
 }
 
 // Tapping the title shows or hides the full text.
-function SourceItem({ group, onToggle }: { group: SourceGroup; onToggle: () => void }) {
+function SourceItem({ source, onToggle }: { source: Source; onToggle: () => void }) {
   const [expanded, setExpanded] = useState(false);
   return (
     <View>
@@ -34,19 +34,14 @@ function SourceItem({ group, onToggle }: { group: SourceGroup; onToggle: () => v
           setExpanded((previous) => !previous);
         }}
         accessibilityRole="button"
-        accessibilityLabel={`Kaynak: ${group.title}`}
+        accessibilityLabel={`Kaynak: ${source.title}`}
         accessibilityState={{ expanded }}
       >
         <DocumentIcon />
-        <Text style={styles.title}>{shortTitle(group.title)}</Text>
+        <Text style={styles.title}>{shortTitle(source.title)}</Text>
         <ChevronIcon up={expanded} />
       </TouchableOpacity>
-      {expanded &&
-        group.parts.map((source) => (
-          <Text key={source.id} style={styles.text}>
-            {source.content}
-          </Text>
-        ))}
+      {expanded && <Text style={styles.text}>{source.content}</Text>}
     </View>
   );
 }

@@ -2,7 +2,6 @@ export type Source = {
   id: string;
   title: string;
   content: string;
-  score: number;
 };
 
 export type ChatMessage = {
