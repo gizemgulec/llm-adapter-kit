@@ -2,6 +2,7 @@
 import type { ChatTurn, CompletionInput, LLMProvider, TaskType } from "./types.js";
 import type { Retriever, RetrievedDocument } from "./retriever.js";
 import { answerFormatFor, correctLabel } from "./answerFormat.js";
+import { insuranceOfFollowUp } from "./conversationTopic.js";
 
 // Shown when the documents don't answer the question.
 export const DONT_KNOW_ANSWER = "Bu konuda bilgim yok.";
@@ -116,6 +117,7 @@ export class RagPipeline {
   // the previous topic's documents pushed out those of a question about something new. An unrelated
   // document isn't shown, because only cited sources are (see citedSources). Rewriting the question
   // with an LLM call was more accurate, but added ~13s per follow-up in testing.
+  // A follow-up that doesn't name an insurance is searched only in the one the conversation is about.
   private async findDocuments(question: string, history: ChatTurn[]): Promise<RetrievedDocument[]> {
     const earlierQuestions = history
       .filter((turn) => turn.role === "user")
@@ -123,9 +125,14 @@ export class RagPipeline {
       .slice(-MAX_CONTEXT_QUESTIONS);
     if (earlierQuestions.length === 0) return this.retriever.retrieve(question);
 
+    const insurance = insuranceOfFollowUp(question, history);
+    if (insurance) console.log(`[Takip sorusu]: yalnızca ${insurance} maddelerinde aranıyor`);
+    const search = (text: string) =>
+      this.retriever.retrieve(text, insurance ? { idPrefix: `${insurance}-` } : {});
+
     const [own, withContext] = await Promise.all([
-      this.retriever.retrieve(question),
-      this.retriever.retrieve([...earlierQuestions.slice(-JOINED_QUESTIONS), question].join("\n")),
+      search(question),
+      search([...earlierQuestions.slice(-JOINED_QUESTIONS), question].join("\n")),
     ]);
     if (own.length > 0) {
       const ownIds = new Set(own.map((doc) => doc.id));
@@ -140,7 +147,7 @@ export class RagPipeline {
     console.log("[Takip sorusu]: önceki sorularla birlikte aranıyor");
     if (earlierQuestions.length === 1) return withContext; // the same search
     const results = await Promise.all(
-      earlierQuestions.reverse().map((earlier) => this.retriever.retrieve(`${earlier}\n${question}`))
+      earlierQuestions.reverse().map((earlier) => search(`${earlier}\n${question}`))
     );
     return results.find((found) => found.length > 0) ?? [];
   }

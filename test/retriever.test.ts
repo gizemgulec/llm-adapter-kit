@@ -40,13 +40,18 @@ describe("Retriever", () => {
 
   it("leaves out documents below the minimum score", async () => {
     const retriever = new Retriever(embedderReturning([1, 1, 0]).embedder, documents); // similarity 0.707
-    assert.deepEqual(await retriever.retrieve("q", 4, 0.75), []);
-    assert.deepEqual(ids(await retriever.retrieve("q", 4, 0.7)), ["cam", "hasar"]);
+    assert.deepEqual(await retriever.retrieve("q", { topN: 4, minScore: 0.75 }), []);
+    assert.deepEqual(ids(await retriever.retrieve("q", { topN: 4, minScore: 0.7 })), ["cam", "hasar"]);
   });
 
   it("sorts by score and keeps the best topN", async () => {
-    const docs = await new Retriever(embedderReturning([1, 3, 2]).embedder, documents).retrieve("q", 2, 0);
+    const docs = await new Retriever(embedderReturning([1, 3, 2]).embedder, documents).retrieve("q", { topN: 2, minScore: 0 });
     assert.deepEqual(ids(docs), ["hasar", "trafik"]);
+  });
+
+  it("searches only the documents whose id starts with idPrefix, before taking the best topN", async () => {
+    const retriever = new Retriever(embedderReturning([1, 3, 2]).embedder, documents);
+    assert.deepEqual(ids(await retriever.retrieve("q", { topN: 1, minScore: 0, idPrefix: "tra" })), ["trafik"]);
   });
 
   it("embeds only the question, as a question", async () => {
