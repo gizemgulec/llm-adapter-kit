@@ -19,7 +19,7 @@ npm test                  # all unit tests (node:test via tsx)
 npm run demo              # runs the pattern examples in examples/ with the real model (needs GEMINI_API_KEY)
 npm run ingest            # re-embeds changed texts in knowledge/ into knowledge/index.json (needs GEMINI_API_KEY)
 npm run eval              # asks the real pipeline the questions in eval/cases.ts (needs GEMINI_API_KEY, uses quota, ~5 min)
-npm run eval:compare      # asks both models the same 8 difficult questions (at least 8 of the 20 daily gemini-3.6-flash requests)
+npm run eval:compare      # asks the models of both task types the same 8 difficult questions
 npm run eval -- takip -v  # only cases whose id contains "takip"; -v shows answers and logs
 npx tsx --test test/retry.test.ts                                     # one test file
 npx tsx --test --test-name-pattern="closes the provider" test/*.test.ts # tests whose name matches
@@ -42,7 +42,7 @@ Evals (`eval/`):
 - Run them after changing a model, the prompt, the relevance threshold, the routing rule or the documents. They run the wiring in `src/composition.ts`, the same as the server.
 - Every case shows its time and tokens (including failed requests that reported any), and the end of the run shows medians per model. The two models get different questions, so these numbers alone don't show which one is better. `npm run eval:compare` (`compare.ts`) asks both the same questions, each without a fallback (`onlyModel` in `createServices`).
 - `error` means no answer arrived (e.g. quota), not a wrong answer. The exit code is 0 only when every case passes.
-- Free-tier limits: 20 `gemini-3.6-flash` requests per day (after that, its questions fall back to flash-lite), 500 flash-lite requests per day and about 15 per minute (so `run.ts` spaces the cases out), and 100 embeddings per minute. The deployed server uses the same quota when it has the same key: once both models' limits are used up, the app can't answer until the next day. A full run takes about 70 flash-lite requests, so repeat single cases sparingly.
+- Free-tier limits: 20 `gemini-3.6-flash` requests per day (only the last resort), 500 flash-lite requests per day and about 15 per minute (so `run.ts` spaces the cases out), and 100 embeddings per minute. The deployed server uses the same quota when it has the same key: once both models' limits are used up, the app can't answer until the next day. A full run takes about 70 flash-lite requests, so repeat single cases sparingly.
 
 Mobile (run from `mobile/`):
 
@@ -78,10 +78,11 @@ The ports are `LLMProvider` (`complete(CompletionInput) → CompletionResult`, a
 - **Adapters** (`infrastructure/gemini/`): `GeminiAdapter` maps the common message format to Gemini (`assistant` → `model`, `system` → `systemInstruction`). Tests use the fakes in `test/helpers.ts`.
 - **Composition around providers**:
   - `ProviderFactory` (`infrastructure/providerFactory.ts`) creates a provider from its configuration (`{ provider: "gemini", model }` or `{ provider: "mock" }`). `composition.ts` and the examples use it. `MockAdapter` repeats the last message; never put it in a fallback chain, or users get its text as a real answer.
-  - `composition.ts` names the Gemini model for each task type: `"cheap"` (`gemini-3.5-flash-lite`) and `"reasoning"` (`gemini-3.6-flash`).
+  - `composition.ts` names the model for each task type: `gemini-3.5-flash-lite` for both, with its default (minimal) thinking for `"cheap"` and `thinking: "medium"` for `"reasoning"`.
   - `TaskRouter` is itself an `LLMProvider`. It sends each request to the provider for `CompletionInput.task` (`"reasoning"` if unset). `RagPipeline` sets the task with `taskFor(question)` (`taskFor.ts`): comparisons, several questions at once and questions over 120 characters → `"reasoning"`, otherwise `"cheap"`.
     - The number of documents found used to decide, but with the real texts almost every question finds several.
-    - flash-lite alone also passed the harder eval cases, so the benefit of the stronger model is unproven. Compare them with `npm run eval` before extending the rule.
+    - Measured on 2026-12-28 with the 8 questions of `npm run eval:compare`: both pass all 8, in 1–3s and 3–10s. With more thinking the model said who pays the other driver after a drunk crash, which it otherwise left out; other answers were no better. Compare again before extending the rule.
+    - `gemini-3.6-flash` had the `"reasoning"` job before. It took 18–31s and timed out for 2 of 8 questions. Less thinking (`low`, `minimal`) cut its tokens but not the wait, so it is only the last resort now.
   - `FallbackProvider` is itself an `LLMProvider`. It tries each wrapped provider in order, wrapping each call in `withRetry`.
   - `withRetry` (`retry.ts`) uses exponential backoff and retries only transient errors: 408, 429, 5xx, and network errors with no `status`. Other HTTP errors (e.g. 400 invalid key) fail immediately and move on to the next provider.
   - When every provider fails, `FallbackProvider` throws `AllProvidersFailedError`. The server maps it to a 503 with a user-facing "try again later" message (an `error` event on `/ask/stream`). Any other error is a 500.
@@ -91,7 +92,7 @@ The ports are `LLMProvider` (`complete(CompletionInput) → CompletionResult`, a
     - `ResilientEmbeddingProvider` limits each embedding call to `EMBEDDING_TIMEOUT_MS` (10s).
     - Timeouts are not retried: a hung request rarely recovers right away, and each retry adds the full limit. `FallbackProvider` still tries the next provider.
     - Both limits are constructor options (`{ timeoutMs }`), which tests use to set limits of a few milliseconds.
-  - The server wires a `TaskRouter` over two `FallbackProvider` chains: `[cheap, reasoning]` and `[reasoning, cheap]`. A second real provider goes in these lists.
+  - The server wires a `TaskRouter` over two `FallbackProvider` chains: `[cheap, lastResort]` and `[reasoning, cheap, lastResort]`. The last resort, `gemini-3.6-flash`, has a quota of its own. A second real provider goes in these lists.
   - **Measurements**: `MeasuredProvider` (`infrastructure/measuredProvider.ts`) wraps each model in `composition.ts` and reports time, time to the first chunk, tokens and status of every request. It sits inside `FallbackProvider`, so retries and the fallback model count as separate requests.
     - Adapters report tokens through `CompletionInput.onUsage`; thinking tokens count as output. Embeddings aren't measured: the Gemini API returns no token count for them.
     - The server logs one `[Ölçüm]` line per request, without any text of the question. The evals collect the measurements per case through the `onModelCall` option of `createServices` and print a summary per model (`eval/modelSummary.ts`).
@@ -167,7 +168,7 @@ The ports are `LLMProvider` (`complete(CompletionInput) → CompletionResult`, a
   - Policies come from a `PolicyStore` (`ports/policyStore.ts`: `list()`, `get(id)`). The only implementation, `JsonPolicyStore`, reads the made-up policies in `data/sample-policies.json`; there is no login or real data. For a real source, write another `PolicyStore`.
   - The caller passes the policy to `ask(question, policy, history)`, and `getMyPolicy` takes no arguments, so the model can't ask for another one.
   - The policy is a citable source like an article (`[police-ornek-kasko]`). As in `RagPipeline`, only documents looked up for this question can be cited, and an answer citing none becomes `DONT_KNOW_ANSWER`.
-  - It uses the `"cheap"` task: a question takes 2 or more requests, and the stronger model's free tier allows 5 per minute.
+  - It uses the `"cheap"` task: a question takes 2 or more requests, so longer thinking would add up.
   - `runToolLoop` (`toolLoop.ts`) is the loop: it sends the calls' results back as `tool` messages and stops after 4 turns. If the fallback model takes over mid-loop, it accepts the first model's calls (tested with both Gemini models).
 
 - **Pattern examples** (`examples/`, not used by the server; the owner wants to keep them): `RequestRouter` (the model classifies a message as complaint or question), `ComplaintPipeline` (chaining: summary → urgency) and `MultiTurnAgent` (several tools in a row, on `runToolLoop`). `examples/run.ts` runs them. `examples/tools.ts` returns contact details for any policy number, all made up, so never expose it through the server.

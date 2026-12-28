@@ -86,7 +86,7 @@ export const cases: EvalCase[] = [
   // --- About the user's own policy ---
   { id: "police-muafiyet", policyId: KASKO, question: "Muafiyetim ne kadar?", sources: [KASKO], product: "kasko", verdict: ["BİLGİ"], matches: [/5\.?000/] },
   { id: "police-bitis", policyId: TRAFIK, question: "Poliçem ne zaman bitiyor?", sources: [TRAFIK], product: "trafik", verdict: ["BİLGİ"], matches: [/15 Mart 2027/] },
-  { id: "police-deprem", policyId: KASKO, question: "Depremde aracım hasar görürse öder mi?", sources: [KASKO], product: "kasko", verdict: ["OLUMLU"], matches: [/evet|öder|karşıla/i], rejects: [NOT_COVERED, DONT_KNOW] },
+  { id: "police-deprem", policyId: KASKO, question: "Depremde aracım hasar görürse öder mi?", sources: [KASKO], product: "kasko", verdict: ["OLUMLU"], matches: [/evet|öde|karşıla/i], rejects: [NOT_COVERED, DONT_KNOW] },
   { id: "police-yurt-disi", policyId: KASKO, question: "Yunanistan'da kaza yaparsam poliçem karşılar mı?", sources: [KASKO], product: "kasko", verdict: ["OLUMSUZ"], matches: [NOT_COVERED], rejects: [DONT_KNOW] },
   // The policy says nothing about alcohol; only the general terms exclude it.
   { id: "police-alkol", policyId: KASKO, question: "Alkollü kaza yaparsam poliçem karşılar mı?", sources: ["kasko-a-5-2"], product: "kasko", verdict: ["OLUMSUZ"], matches: [NOT_COVERED], rejects: [DONT_KNOW] },

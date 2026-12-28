@@ -13,6 +13,16 @@ describe("ProviderFactory", () => {
     assert.equal(provider.name, "gemini-test");
   });
 
+  it("passes the thinking level to Gemini and shows it in the name", () => {
+    const input = { messages: [{ role: "user" as const, content: "Selam" }] };
+    const careful = factory.create({ provider: "gemini", model: "gemini-test", thinking: "medium" }) as GeminiAdapter;
+    assert.equal(careful.name, "gemini-test (medium)");
+    assert.deepEqual(careful.buildRequest(input).config?.thinkingConfig, { thinkingLevel: "MEDIUM" });
+
+    const plain = factory.create({ provider: "gemini", model: "gemini-test" }) as GeminiAdapter;
+    assert.equal(plain.buildRequest(input).config?.thinkingConfig, undefined); // the model's own default
+  });
+
   it("creates a mock that answers without a network call, whole or as a stream", async () => {
     const provider = factory.create({ provider: "mock" });
     const input = { messages: [{ role: "user" as const, content: "Selam" }] };
