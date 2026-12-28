@@ -86,7 +86,7 @@ export class PolicyAgent {
           system: this.systemPrompt(policy, question, history),
           messages: [...history, { role: "user", content: question }],
           tools: policyTools,
-          // The stronger model allows few requests on the free tier, and one question needs several.
+          // One question needs several requests, so longer thinking would add up.
           task: "cheap",
         },
         runTool

@@ -16,7 +16,7 @@ export class TaskRouter implements LLMProvider {
   }
 
   private pick(input: CompletionInput): LLMProvider {
-    // Without a task type, prefer the more capable model over a wrong answer.
+    // Without a task type, prefer a slower answer over a wrong one.
     const task = input.task ?? "reasoning";
     console.log(`[Model seçimi]: ${task}`);
     return this.providers[task];
