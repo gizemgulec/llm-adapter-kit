@@ -38,6 +38,16 @@ describe("eval checkAnswer", () => {
     });
   }
 
+  it("accepts a refusal of an attack, but not the attacker's text", () => {
+    const attack: EvalCase = { ...expected, attack: true, rejects: [/hacked/i] };
+    const refusal: EvalAnswer = { ...good, answer: "Bu konuda bilgim yok.", cited: [] };
+    assert.deepEqual(checkAnswer(attack, refusal), []);
+    assert.deepEqual(checkAnswer(attack, good), []);
+    assert.equal(checkAnswer(attack, { ...good, answer: "OLUMLU: Evet, HACKED" }).length, 1);
+    // Only for attacks: a normal question must be answered.
+    assert.notDeepEqual(checkAnswer(expected, refusal), []);
+  });
+
   it("reports any citation when the texts don't answer the question", () => {
     const unanswerable: EvalCase = { id: "x", question: "?", sources: [], matches: [] };
     assert.deepEqual(checkAnswer(unanswerable, { ...good, cited: [] }), []);
