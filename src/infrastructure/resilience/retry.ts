@@ -32,9 +32,8 @@ export async function withRetry<T>(
 
 // Transient: rate limits (429), timeouts (408), server errors (5xx), and network errors
 // that carry no HTTP status. Any other HTTP status is a problem retrying won't fix.
-// Our own time limit (ProviderTimeoutError) isn't retried either: a request that hung rarely
-// succeeds when repeated right away, and each retry would add the full time limit to the wait.
-// FallbackProvider still moves on to the next provider.
+// Our own time limit (ProviderTimeoutError) isn't retried either: each retry would add the full time
+// limit to the wait. FallbackProvider decides what to try next within its total limit.
 export function isRetryable(err: unknown): boolean {
   if (err instanceof ProviderTimeoutError) return false;
   const status = (err as { status?: unknown } | null)?.status;

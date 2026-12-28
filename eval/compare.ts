@@ -4,7 +4,7 @@
 //        npm run eval:compare -- zor kasko-dar   only those whose id contains one of these
 //        npm run eval:compare -- -v    also show the correct answers and the logs
 //
-// Each model answers alone, without a fallback, but with the same retries and time limit as in the app.
+// Each model answers alone, without a fallback, but with the same retries as in the app and its total time limit (30s).
 // "cevap alınamadı" says nothing about a model's answers: often its daily quota is used up.
 import type { TaskType } from "../src/application/ports/llmProvider.js";
 import { requireApiKey } from "../src/config.js";
