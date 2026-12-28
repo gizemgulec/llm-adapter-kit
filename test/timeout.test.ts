@@ -111,7 +111,7 @@ describe("FallbackProvider timeouts", () => {
     const run = async (ask: (provider: FallbackProvider) => Promise<unknown>) => {
       const never = scriptedProvider("never", [{ text: "x" }]);
       const hung = [hangingProvider("a"), hangingProvider("b"), hangingProvider("c")];
-      const provider = new FallbackProvider([...hung, never], { timeoutMs: 40, totalTimeoutMs: 60 });
+      const provider = new FallbackProvider([...hung, never], { timeoutMs: 200, totalTimeoutMs: 300 });
       await assert.rejects(ask(provider), AllProvidersFailedError);
       assert.ok(hung[1]?.aborted());
       assert.equal(hung[2]?.aborted(), false, "no time was left to ask it");

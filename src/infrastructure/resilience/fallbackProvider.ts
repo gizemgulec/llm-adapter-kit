@@ -44,6 +44,7 @@ export class FallbackProvider implements LLMProvider {
         );
       } catch (err) {
         lastError = err;
+        if (this.isOutOfTime(err)) break;
         if (!(err instanceof ProviderTimeoutError)) failed.add(provider);
         console.log(`[Fallback] ${provider.name} başarısız, sıradakine geçiliyor.`);
       }
@@ -68,6 +69,7 @@ export class FallbackProvider implements LLMProvider {
         opened = await withRetry(() => this.openStream(provider, input, this.timeLimit(i, deadline)));
       } catch (err) {
         lastError = err;
+        if (this.isOutOfTime(err)) break;
         if (!(err instanceof ProviderTimeoutError)) failed.add(provider);
         console.log(`[Fallback] ${provider.name} başarısız, sıradakine geçiliyor.`);
         continue;
@@ -111,6 +113,12 @@ export class FallbackProvider implements LLMProvider {
     if (left <= 0) throw new ProviderTimeoutError(this.totalTimeoutMs);
     const isLast = index === this.providers.length - 1;
     return isLast ? left : Math.min(this.timeoutMs, left);
+  }
+
+  // Whether a call ended because of the total limit. The clock alone can't tell: a timer may fire a few
+  // milliseconds early, and the next provider would get a request with no time to answer it.
+  private isOutOfTime(err: unknown): boolean {
+    return err instanceof ProviderTimeoutError && err.timeoutMs !== this.timeoutMs;
   }
 
   // Starts a stream and waits for its first chunk, so connection errors and timeouts surface here.
