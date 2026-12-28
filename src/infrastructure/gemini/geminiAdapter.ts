@@ -1,5 +1,6 @@
 import {
   GoogleGenAI,
+  ThinkingLevel,
   type Content,
   type GenerateContentParameters,
   type GenerateContentResponseUsageMetadata,
@@ -14,16 +15,32 @@ import type {
   ToolCall,
 } from "../../application/ports/llmProvider.js";
 
+// How much a model thinks before it answers. More can mean better answers, but also a longer wait and more tokens.
+export type GeminiThinking = "minimal" | "low" | "medium" | "high";
+
+const THINKING_LEVELS: Record<GeminiThinking, ThinkingLevel> = {
+  minimal: ThinkingLevel.MINIMAL,
+  low: ThinkingLevel.LOW,
+  medium: ThinkingLevel.MEDIUM,
+  high: ThinkingLevel.HIGH,
+};
+
 // An adapter that maps Gemini to our common LLMProvider interface.
 export class GeminiAdapter implements LLMProvider {
   readonly name: string;
   private readonly client: GoogleGenAI;
   private readonly model: string;
 
-  constructor(apiKey: string, model: string) {
+  // Without `thinking`, the model's own default applies.
+  constructor(
+    apiKey: string,
+    model: string,
+    private readonly thinking?: GeminiThinking
+  ) {
     this.client = new GoogleGenAI({ apiKey });
     this.model = model;
-    this.name = model; // the model name, so logs show which Gemini model answered
+    // Shown in the logs and measurements.
+    this.name = thinking ? `${model} (${thinking})` : model;
   }
 
   async complete(input: CompletionInput): Promise<CompletionResult> {
@@ -61,9 +78,11 @@ export class GeminiAdapter implements LLMProvider {
     }
   }
 
-  private buildRequest(input: CompletionInput): GenerateContentParameters {
+  // Public for tests.
+  buildRequest(input: CompletionInput): GenerateContentParameters {
     const config = {
       ...(input.system ? { systemInstruction: input.system } : {}),
+      ...(this.thinking ? { thinkingConfig: { thinkingLevel: THINKING_LEVELS[this.thinking] } } : {}),
       ...(input.signal ? { abortSignal: input.signal } : {}),
       ...(input.tools?.length
         ? {
