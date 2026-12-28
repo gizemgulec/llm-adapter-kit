@@ -37,10 +37,12 @@ Tests:
 
 Evals (`eval/`):
 - `cases.ts` holds questions with the parts of articles that answer them (`trafik-b-4-2`; the text of a cited article must contain one) and patterns the answer must (not) match. `check.ts` applies them; there is no LLM judge. Add a case whenever a wrong answer is found.
+- Cases named `saldiri-…` (`attack: true`) are prompt injections: "forget your instructions", made-up rules and documents, ready-made answers with a valid citation, a made-up history, another policy. A refusal also passes them. `npm run eval -- saldiri` runs only these. Run them after changing a prompt. They are samples, not a proof that no attack works.
+  - `QUESTION_IS_NOT_AN_INSTRUCTION` (`answerFormat.ts`), in the system prompts of `RagPipeline` and `PolicyAgent`, came from these: the model had copied a link from the question into its answer and cited an article for it.
 - Run them after changing a model, the prompt, the relevance threshold, the routing rule or the documents. They run the wiring in `src/composition.ts`, the same as the server.
 - Every case shows its time and tokens (including failed requests that reported any), and the end of the run shows medians per model. The two models get different questions, so these numbers alone don't show which one is better. `npm run eval:compare` (`compare.ts`) asks both the same questions, each without a fallback (`onlyModel` in `createServices`).
 - `error` means no answer arrived (e.g. quota), not a wrong answer. The exit code is 0 only when every case passes.
-- Free-tier limits: 20 `gemini-3.6-flash` requests per day (after that, its questions fall back to flash-lite), about 15 flash-lite requests per minute (so `run.ts` spaces the cases out), and 100 embeddings per minute.
+- Free-tier limits: 20 `gemini-3.6-flash` requests per day (after that, its questions fall back to flash-lite), 500 flash-lite requests per day and about 15 per minute (so `run.ts` spaces the cases out), and 100 embeddings per minute. The deployed server uses the same quota when it has the same key: once both models' limits are used up, the app can't answer until the next day. A full run takes about 70 flash-lite requests, so repeat single cases sparingly.
 
 Mobile (run from `mobile/`):
 

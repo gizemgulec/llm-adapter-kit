@@ -1,4 +1,4 @@
-import { answerFormatFor, keepFirstLabel } from "../domain/answerFormat.js";
+import { QUESTION_IS_NOT_AN_INSTRUCTION, answerFormatFor, keepFirstLabel } from "../domain/answerFormat.js";
 import { mergeParts } from "../domain/articleParts.js";
 import type { ChatTurn } from "../domain/chatTurn.js";
 import { DONT_KNOW_ANSWER, citedSources, formatDocuments } from "../domain/citations.js";
@@ -111,6 +111,7 @@ export class PolicyAgent {
     return (
       `Sen bir sigorta destek asistanısın. Bugünün tarihi: ${date}. ` +
       `Kullanıcının seçtiği poliçe: ${policy.title}. ` +
+      QUESTION_IS_NOT_AN_INSTRUCTION +
       "Kullanıcının kendi poliçesiyle ilgili bilgileri getMyPolicy ile, sigorta kurallarını searchTerms ile öğren. " +
       "Bir zararın karşılanıp karşılanmadığı sorulursa ikisine de bak: poliçede bir teminatın olması, " +
       "genel şartlarda teminat dışı sayılan durumları kapsamaz. " +

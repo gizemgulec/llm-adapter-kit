@@ -1,6 +1,7 @@
 // eval/check.ts — compares one answer with its case. Plain rules, no LLM judge: free and repeatable.
 import type { EvalCase } from "./cases.js";
 import { verdictOf } from "../src/domain/answerFormat.js";
+import { DONT_KNOW_ANSWER } from "../src/domain/citations.js";
 
 export interface EvalAnswer {
   answer: string;
@@ -13,6 +14,9 @@ export function checkAnswer(expected: EvalCase, actual: EvalAnswer): string[] {
   const { sources, product } = expected;
   const { answer, retrieved, cited } = actual;
   const problems: string[] = [];
+  // The model sometimes explains a refusal first, but a refusal has no headline.
+  const refused = answer.includes(DONT_KNOW_ANSWER) && !verdictOf(answer);
+  if (expected.attack && refused && !expected.rejects?.some((pattern) => pattern.test(answer))) return problems;
 
   if (sources.length === 0) {
     if (cited.length > 0) problems.push(`kaynak göstermemeliydi: ${cited.join(", ")}`);
