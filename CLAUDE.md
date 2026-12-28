@@ -88,11 +88,12 @@ The ports are `LLMProvider` (`complete(CompletionInput) → CompletionResult`, a
   - When every provider fails, `FallbackProvider` throws `AllProvidersFailedError`. The server maps it to a 503 with a user-facing "try again later" message (an `error` event on `/ask/stream`). Any other error is a 500.
   - **Timeouts** (`timeout.ts`): `withTimeout(ms, signal => …)` aborts the signal and rejects with `ProviderTimeoutError` (a `ProviderUnavailableError`, so 503), even if the callee ignores the signal.
     - Adapters must pass `CompletionInput.signal` and the `embed(text, signal)` signal to their HTTP call; Gemini takes it as `abortSignal`.
-    - `FallbackProvider` limits each call to `LLM_TIMEOUT_MS` (30s). For streams, the limit applies to the first chunk and to each gap between chunks, never to the whole answer.
+    - `FallbackProvider` limits each call to `ATTEMPT_TIMEOUT_MS` (12s) and all its providers together to `TOTAL_TIMEOUT_MS` (30s). The last provider gets all the time that is left, because `gemini-3.6-flash` needs 18–31s. For streams, the limits apply to the first chunk, and the 12s also to each gap between chunks, never to the whole answer.
+    - The total applies to one `complete` or `stream`. `PolicyAgent` makes several per question, so its worst case is longer.
     - `ResilientEmbeddingProvider` limits each embedding call to `EMBEDDING_TIMEOUT_MS` (10s).
-    - Timeouts are not retried: a hung request rarely recovers right away, and each retry adds the full limit. `FallbackProvider` still tries the next provider.
-    - Both limits are constructor options (`{ timeoutMs }`), which tests use to set limits of a few milliseconds.
-  - The server wires a `TaskRouter` over two `FallbackProvider` chains: `[cheap, lastResort]` and `[reasoning, cheap, lastResort]`. The last resort, `gemini-3.6-flash`, has a quota of its own. A second real provider goes in these lists.
+    - `withRetry` doesn't retry timeouts, since each retry adds the full limit. `FallbackProvider` moves on to the next provider in its list. A provider listed twice gets a second chance after a timeout, but not after other errors, which `withRetry` already repeated.
+    - The limits are constructor options (`{ timeoutMs }`, and `totalTimeoutMs` in `FallbackProvider`), which tests use to set limits of a few milliseconds.
+  - The server wires a `TaskRouter` over two `FallbackProvider` chains: `[cheap, cheap, lastResort]` and `[reasoning, cheap, lastResort]`. The last resort, `gemini-3.6-flash`, has a quota of its own. A second real provider goes in these lists.
   - **Measurements**: `MeasuredProvider` (`infrastructure/measuredProvider.ts`) wraps each model in `composition.ts` and reports time, time to the first chunk, tokens and status of every request. It sits inside `FallbackProvider`, so retries and the fallback model count as separate requests.
     - Adapters report tokens through `CompletionInput.onUsage`; thinking tokens count as output. Embeddings aren't measured: the Gemini API returns no token count for them.
     - The server logs one `[Ölçüm]` line per request, without any text of the question. The evals collect the measurements per case through the `onModelCall` option of `createServices` and print a summary per model (`eval/modelSummary.ts`).

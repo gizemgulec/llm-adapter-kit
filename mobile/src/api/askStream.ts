@@ -2,7 +2,7 @@ import type { ChatTurn, Source } from "../types";
 import { fetchFromBackend } from "./fetchFromBackend";
 
 // Give up if the server sends nothing for this long. The server's own limits (10s for embeddings,
-// 30s for the model) end a request sooner, so this mostly catches an unreachable server.
+// 30s for the models together) end a request sooner, so this mostly catches an unreachable server.
 // It restarts with every event, so a long answer that keeps streaming isn't cut off.
 const RESPONSE_TIMEOUT_MS = 60_000;
 const TIMEOUT_MESSAGE = "Sunucu zamanında cevap vermedi. Bağlantını kontrol edip tekrar dene.";
