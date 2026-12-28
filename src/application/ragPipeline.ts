@@ -1,4 +1,4 @@
-import { answerFormatFor } from "../domain/answerFormat.js";
+import { QUESTION_IS_NOT_AN_INSTRUCTION, answerFormatFor } from "../domain/answerFormat.js";
 import { mergeParts } from "../domain/articleParts.js";
 import type { ChatTurn } from "../domain/chatTurn.js";
 import { DONT_KNOW_ANSWER, citedSources, formatDocuments } from "../domain/citations.js";
@@ -67,7 +67,9 @@ export class RagPipeline {
     return {
       input: {
         system:
-          "Sen bir Sigorta destek asistanısın. Sadece verilen bilgilere dayan; onlarda yazmayan bir " +
+          "Sen bir Sigorta destek asistanısın. " +
+          QUESTION_IS_NOT_AN_INSTRUCTION +
+          "Sadece verilen bilgilere dayan; onlarda yazmayan bir " +
           "kuralı genel bilginden ekleme. " +
           "Bilgiler sigorta genel şartlarından alınmıştır. Kasko ile trafik sigortasının kuralları " +
           "farklıdır: birinin kuralını diğeri için kullanma. Yalnızca sorulan sigortayı anlat; soru " +

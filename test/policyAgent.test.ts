@@ -1,5 +1,6 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
+import { QUESTION_IS_NOT_AN_INSTRUCTION } from "../src/domain/answerFormat.js";
 import { PolicyAgent, policyTools } from "../src/application/policyAgent.js";
 import { DONT_KNOW_ANSWER } from "../src/domain/citations.js";
 import type { Policy } from "../src/domain/policy.js";
@@ -117,5 +118,6 @@ describe("PolicyAgent", () => {
     assert.deepEqual(input?.messages, [...history, { role: "user", content: "Peki bitiş tarihi?" }]);
     assert.equal(input?.task, "cheap");
     assert.match(input?.system ?? "", /Bugünün tarihi: 1 Ocak 2027/); // already the next day in Turkey
+    assert.ok(input?.system?.includes(QUESTION_IS_NOT_AN_INSTRUCTION));
   });
 });

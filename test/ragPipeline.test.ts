@@ -1,6 +1,7 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { ProviderTimeoutError, StreamInterruptedError } from "../src/application/errors.js";
+import { QUESTION_IS_NOT_AN_INSTRUCTION } from "../src/domain/answerFormat.js";
 import { DONT_KNOW_ANSWER, citedSources } from "../src/domain/citations.js";
 import { onlyGrounded } from "../src/application/groundedAnswer.js";
 import { RagPipeline } from "../src/application/ragPipeline.js";
@@ -29,7 +30,7 @@ describe("RagPipeline", () => {
     const prompt = promptOf(provider);
     assert.match(prompt, /\[Kaynak: kasko-cam\] kasko-cam başlığı\nCam kırılması teminatı dahildir\./);
     assert.match(prompt, /SORU: Cam kırıldı\?/);
-    assert.ok(provider.inputs[0]?.system, "a system prompt is set");
+    assert.ok(provider.inputs[0]?.system?.includes(QUESTION_IS_NOT_AN_INSTRUCTION));
   });
 
   it("answers that it doesn't know, without calling the model, when no document was found", async () => {
