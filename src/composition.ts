@@ -33,11 +33,12 @@ export function createServices(apiKey: string, { onModelCall = logModelCall, onl
   const cheap = create(CHEAP_MODEL);
   const reasoning = create({ ...CHEAP_MODEL, thinking: "medium" });
   const lastResort = create({ provider: "gemini", model: "gemini-3.6-flash" });
+  // The cheap model is listed twice: when a request hangs, asking it again is faster than the last resort.
   // A second real provider goes in these lists.
   const llm = onlyModel
     ? new FallbackProvider([{ cheap, reasoning }[onlyModel]])
     : new TaskRouter({
-        cheap: new FallbackProvider([cheap, lastResort]),
+        cheap: new FallbackProvider([cheap, cheap, lastResort]),
         reasoning: new FallbackProvider([reasoning, cheap, lastResort]),
       });
 
